@@ -5146,7 +5146,7 @@
         try {
             const liga = getLiga();
             if (liga && liga.equipos) {
-                const rv = proRivalLiga(liga, { rival: rivalName, contexto: {} });
+                const rv = proRivalLiga(liga, { rival: (document.getElementById('rivalNameInput') || {}).value || '', contexto: {} }); // v287: rivalName no existía aquí (el «partido grande» nunca llegaba a la IA)
                 const G = iaRivalTop4(liga, rv.i);
                 if (G && G.grande) { const c = iaSeCrecen(t, liga); L.push(`PARTIDO GRANDE: el rival es el ${G.puesto}.º de los rivales en el ranking (uno de los 4 más fuertes).${c.length ? ` En los partidos grandes de la temporada se crecen: ${c.join(', ')}.` : ''}`); }
             }
@@ -11436,6 +11436,59 @@
 
     // v190 · el texto que se manda a la IA, separado del botón para poder rehacer el informe de un partido guardado
     let iaGolesOverride = null; // v190: goles del partido guardado (con cómo llegó y desde dónde) al rehacer su informe
+    // ── v287 · INFORME IA: datos ya calculados para que la IA no cuente ni divida (antes se equivocaba: «la 11.ª portería
+    //    a cero en 10 jornadas», porcentajes mal hechos), el MVP, el próximo rival y los cambios imposibles ──
+    function iaDatosV287(rivalName) {
+        const L = [];
+        const pct = (a, b) => b > 0 ? Math.round(a / b * 100) + ' %' : '—';
+        try { // EQUIPO: temporada antes de hoy y con el de hoy
+            const t = getTemporada();
+            const ps = (t.partidos || []).slice(0, Math.max(0, (t.partidos || []).length - (partidoYaTransferido ? 1 : 0)));
+            const n = ps.length, gf = ps.reduce((x, p) => x + (Number(p.golesLocal) || 0), 0), gc = ps.reduce((x, p) => x + (Number(p.golesRival) || 0), 0);
+            const ceros = ps.filter(p => (Number(p.golesRival) || 0) === 0).length;
+            const conT = ps.filter(p => !p.manual && p.tirosNuestrosPuerta != null);
+            const tN = (p) => (Number(p.tirosNuestrosPuerta) || 0) + (Number(p.tirosNuestrosFuera) || 0), tR = (p) => (Number(p.tirosRivalesPuerta) || 0) + (Number(p.tirosRivalesFuera) || 0);
+            const med = (f) => conT.length ? (conT.reduce((x, p) => x + f(p), 0) / conT.length).toFixed(1).replace('.', ',') : null;
+            const tirHoy = tirosNuestrosPuerta + tirosNuestrosFuera, tirRHoy = tirosRivalesPuerta + tirosRivalesFuera;
+            const cero = goalsRival === 0;
+            L.push(`EQUIPO EN LA TEMPORADA (ya calculado: úsalo tal cual, no cuentes ni calcules tú)`);
+            if (n) {
+                L.push(`- Antes de hoy: ${n} partidos, ${gf} goles a favor y ${gc} en contra, ${ceros} porterías a cero.${med(tN) ? ` Media por partido: ${med(tN)} tiros nuestros y ${med(tR)} del rival.` : ''}`);
+                L.push(`- Con el de hoy: ${n + 1} partidos, ${gf + goalsLocal} goles a favor y ${gc + goalsRival} en contra, ${ceros + (cero ? 1 : 0)} porterías a cero${cero ? ` (la de hoy es la ${ceros + 1}.ª)` : ''}.`);
+                const maxGF = Math.max(0, ...ps.map(p => Number(p.golesLocal) || 0));
+                const rec = [];
+                if (goalsLocal > maxGF) rec.push(`los ${goalsLocal} goles de hoy son la mayor cifra de la temporada (antes, ${maxGF})`);
+                if (conT.length >= 3 && tirHoy > Math.max(...conT.map(tN))) rec.push(`los ${tirHoy} tiros de hoy son el máximo de la temporada`);
+                if (conT.length >= 3 && tirHoy + tirRHoy > 0 && tirRHoy < Math.min(...conT.map(tR))) rec.push(`los ${tirRHoy} tiros del rival son el mínimo que nos han hecho esta temporada`);
+                if (rec.length) L.push(`- Récords del día: ${rec.join('; ')}.`);
+            } else L.push(`- Es el primer partido de la temporada.`);
+            L.push(`- Hoy: ${tirHoy} tiros, ${tirosNuestrosPuerta} a puerta (${pct(tirosNuestrosPuerta, tirHoy)} a puerta); goles por tiro ${pct(goalsLocal, tirHoy)}. Rival: ${tirRHoy} tiros, ${tirosRivalesPuerta} a puerta.`);
+        } catch (e) { console.error('IA equipo v287:', e); }
+        try { // MVP (el mismo criterio que la app y el visor: sus acciones)
+            const b = mvpElegir(mvpFilasEnDirecto(), REGLAS_IMPACTO.minMinutosMVP);
+            if (b && b.ref) L.push(`MVP DEL PARTIDO (el que sale en el visor): ${String(b.ref.name || '').split(' ')[0]} (#${b.ref.dorsal}), con ${(Number(b.acc) || 0).toFixed(2).replace('.', ',')} puntos de sus acciones en ${b.mins}'. Debe aparecer en DESTACADOS y ser coherente con lo que digas.`);
+        } catch (e) { console.error('IA MVP v287:', e); }
+        try { // PRÓXIMO RIVAL
+            const liga = getLiga(), h = ligaHergarId(liga);
+            const c = contextoLigaIA(rivalName), hoyId = c && c.lp ? c.lp.id : null;
+            const pend = ligaPendientesHergar(liga).filter(x => x.id !== hoyId);
+            const nx = pend[0];
+            if (nx && h) {
+                const rid = nx.local === h ? nx.visitante : nx.local, casa = nx.local === h;
+                const cl = clasifFR({ equipos: liga.equipos, partidos: liga.partidos.filter(ligaPartidoJugado) });
+                const f = cl.find(x => x.id === rid);
+                const ida = liga.partidos.filter(x => ligaPartidoJugado(x) && ((x.local === h && x.visitante === rid) || (x.local === rid && x.visitante === h)))
+                    .map(x => `${nombreEquipoLiga(liga, x.local)} ${x.golesLocal}-${x.golesVisitante} ${nombreEquipoLiga(liga, x.visitante)}`).join(' · ');
+                L.push(`PRÓXIMO PARTIDO: ${casa ? 'en casa' : 'fuera'} contra ${nombreEquipoLiga(liga, rid)}${nx.fechaPartido || nx.fecha ? ` (${nx.fechaPartido || nx.fecha})` : ''}${f && f.pj ? `, que va ${f.pos}.º con ${f.pts} puntos (GF ${f.gf}, GC ${f.gc})` : ''}${ida ? `. Esta temporada: ${ida}` : ''}.`);
+            }
+        } catch (e) { console.error('IA próximo v287:', e); }
+        try { // CAMBIOS IMPOSIBLES (un niño que vuelve a entrar después de salir): es un error al apuntar
+            const salidos = new Set(), mal = [];
+            substitutionTimeline.forEach(x => { const g = typeof x === 'string' && /🔄 Sale #(\S+) (\S+) ➡️ Entra #(\S+) (\S+)/.exec(x); if (!g) return; if (salidos.has(g[3])) mal.push(`#${g[3]} ${g[4]}`); salidos.add(g[1]); });
+            if (mal.length) L.push(`AVISO: en CAMBIOS, ${mal.join(', ')} aparece entrando después de haber salido, y eso no puede pasar en este fútbol: es un error al apuntar. No comentes ese cambio ni los minutos de ese niño después de su vuelta.`);
+        } catch (e) {}
+        return L.length ? L.join('\n') + '\n' : '';
+    }
     function construirPromptIA() {
         const rivalName = document.getElementById("rivalNameInput")?.value || "RIVAL";
         const formacion = document.getElementById("formationSelector").value;
@@ -11504,7 +11557,7 @@
                 const i70 = b.min >= 35 ? (b.imp / b.min * 70).toFixed(1) : 'n/d';
                 const conGol = b.hist.filter(h => (h.goles || 0) > 0).length;
                 const ult = b.hist.slice(-5).map(h => h.goles || 0).join('·');
-                const efi = b.tir > 0 ? ` · tiros ${b.tir} (${b.dp} a puerta), eficacia ${Math.round(Math.min(b.gct, b.tir) / b.tir * 100)}%` : '';
+                const efi = b.tir > 0 ? ` · tiros ${b.tir}, ${b.dp} a puerta (${Math.round(b.dp / b.tir * 100)}% a puerta), goles por tiro ${Math.round(Math.min(b.gct, b.tir) / b.tir * 100)}%` : ''; // v287
                 return `#${b.p.dorsal} ${b.p.name.split(' ')[0]}: ${b.pj} PJ, ${b.min}' · G ${b.g}${b.g ? ` (marcó en ${conGol} ${conGol === 1 ? 'partido' : 'partidos'})` : ''} · A ${b.a}${efi} · Imp/70 ${i70}${(ult && b.g) ? ` · goles en sus últimos partidos (del más antiguo al último): ${ult}` : ''}`;
             });
             const sinPrevios = Object.values(playersData).filter(p => p.convocado && !antes.some(b => b.p.id === p.id));
@@ -11525,7 +11578,7 @@
                     + lineas.map(l => `- ${l}`).join('\n')
                     + (debutHoy.length ? `\n- Hoy jugaron su primer partido de la temporada: ${debutHoy.join(', ')}` : '')
                     + (sinMinutos.length ? `\n- Aún sin minutos esta temporada: ${sinMinutos.join(', ')}` : '')
-                    + '\n- La eficacia solo cuenta partidos con tiros registrados en directo.';
+                    + '\n- Los porcentajes de tiro solo cuentan partidos con tiros registrados en directo.';
             }
         } catch (e) { console.error('Temporada IA:', e); temporadaTxt = ''; }
 
@@ -11564,15 +11617,27 @@
             .map(d => `${d.label}: ${d.mins}'`).join(', ');
 
         // v124 · prompt pensado para un equipo Infantil y para que lo lean también las familias en el visor
-        const prompt = `Eres el analista del C.D. Hergar, equipo Infantil de fútbol 11 (niños de 12-13 años, partidos de 70 minutos). Escribe un informe post-partido que leerán las familias y el club en el visor del equipo. Es fútbol base: valora el juego y el progreso del equipo, no solo el resultado. Máximo 400 palabras en el análisis.
+        const prompt = `Eres el analista del C.D. Hergar, equipo Infantil de fútbol 11 (niños de 12-13 años, partidos de 70 minutos). Escribe un informe post-partido que leerán las familias y el club en el visor del equipo. Es fútbol base: valora el juego y el progreso del equipo, no solo el resultado.
+
+EXTENSIÓN (obligatorio): el análisis entero entre 300 y 450 palabras. Si una sección no tiene nada que aportar en este partido, quítala. Mejor corto y con sustancia que largo y con relleno.
+
+ESTILO
+- Escribe como un buen cronista deportivo, en castellano natural de España: cuenta el partido, no recites estadísticas. Como mucho 2 o 3 cifras por frase y solo las que digan algo.
+- Nada de frases hechas ni giros raros ("de menos a más", "no bajó el pie del acelerador", "en casa ajena", "dice mucho de"…). Frases claras y directas.
+- No repitas la misma idea ni al mismo niño en varias secciones.
 
 REGLAS
 - Mójate: da opiniones claras y concretas, y nombra a jugadores en cualquier sección para lo positivo, para sugerencias y para valorar decisiones (quién merece más minutos, en qué puesto rinde mejor, qué funcionó).
-- Para que el análisis sirva, puedes nombrar a un jugador también en datos de juego mejorables: por ejemplo, quien tiró mucho y con poca puntería ("X: 8 tiros y solo 2 a puerta, tiene que afinar") o quien perdió eficacia respecto a su temporada. Dilo claro y con tono constructivo.
+- Para que el análisis sirva, puedes nombrar a un jugador también en datos de juego mejorables: por ejemplo, quien tiró mucho y con poca puntería ("X: 8 tiros y solo 2 a puerta, tiene que afinar") pero solo por algo de HOY (ver A MEJORAR). Dilo claro y con tono constructivo.
 - Las tarjetas sí puedes mencionarlas con nombre si las hubo (en la lista aparecen como 🟨 y 🟥), sin dramatizar.
 - Con el portero puedes dar su balance completo con nombre: paradas, paradas difíciles, goles recibidos y tiros a puerta que le llegaron (por ejemplo, "Mario: 4 paradas y 1 gol recibido en 5 tiros a puerta").
 - La única prohibición con los nombres: NUNCA asocies un nombre a los fallos (F y FI) ni culpes a nadie de un gol encajado (ni al portero ni a otro jugador), ni siquiera como ejemplo. Eso va siempre en colectivo o por líneas ("la defensa", "el centro del campo", "la delantera", "el equipo"), dicho con claridad y sin suavizarlo.
-- DESTACADOS: 5 o 6 jugadores como máximo, elegidos por impacto /70 y, si lo merece, alguno por esfuerzo o por un trabajo menos visible (defensa, pases, minutos bien aprovechados). Una o dos líneas cada uno, con sus datos reales.
+- DESTACADOS: 4 o 5 jugadores como máximo, el MVP siempre entre ellos, elegidos por sus acciones e impacto /70 y, si lo merece, alguno por un trabajo menos visible (defensa, pases, minutos bien aprovechados). Una línea cada uno (dos como mucho), con lo más importante, no con todos sus números. No metas a nadie de relleno (por ejemplo, un portero con 2 paradas en una goleada).
+- A MEJORAR: sobre todo en colectivo y por lo que pasó en ESTE partido. Como mucho un niño con nombre, y solo por algo claro de hoy (no por sus números de la temporada). Si el partido fue muy superior, sé proporcionado: una o dos cosas concretas, sin buscarle tres pies al gato. No saques conclusiones de cifras pequeñas (2 fueras de juego no dicen nada).
+- Nunca menciones a un niño para decir que no hizo nada, que no tuvo estadísticas o que "acumula experiencia": si no hay nada positivo y concreto que decir de él, no lo nombres.
+- ROTACIONES Y MINUTOS: solo si hay algo que contar (un debut, alguien que entró y cambió el partido, minutos muy repartidos o muy concentrados). La química, como mucho en una frase y en palabras sencillas ("el once tenía muchas parejas nuevas"), sin cifras de química ni listas de parejas.
+- PARA EL PRÓXIMO PARTIDO: usa el bloque PRÓXIMO PARTIDO (rival, cómo viene y lo que pasó en la ida, si la hubo) y una o dos ideas concretas que salgan de hoy. Si no hay próximo partido, quita la sección.
+- Las cifras del EQUIPO EN LA TEMPORADA, la LIGA y los porcentajes ya vienen calculados: cópialos, NUNCA cuentes, sumes ni calcules porcentajes tú.
 - Básate solo en los datos de abajo. Describe acciones que estén en los números: no inventes situaciones (rivales encima, combinaciones entre jugadores concretos), ni actitudes que no se pueden medir (concentración, intensidad, ganas), ni hables de la temporada o de partidos anteriores salvo con los datos de LIGA y TEMPORADA. No afirmes nada táctico que los datos no muestren (por ejemplo, "presionamos alto" o "dominamos por banda").
 - Usa los datos de TEMPORADA para comentar en 1-3 frases algo de algún jugador cuando sea relevante: su primer gol, una racha goleadora, que sea el máximo goleador o asistente, que hoy rinda por encima o por debajo de su media (/70), su puntería a lo largo de la temporada... Siempre con los números reales; si no hay nada destacable, no lo fuerces.
 - Usa los datos de LIGA para situar al rival (su posición, su racha, el enfrentamiento anterior) y dar su valor al resultado.
@@ -11600,6 +11665,7 @@ ${(() => { try { return posTextoIA(); } catch (e) { return ''; } })()}${tarjetas
 CAMBIOS (minuto del reloj del partido; la 2.ª parte empieza en el 35'): ${(() => { try { const cs = substitutionTimeline.filter(x => typeof x === 'string' && x.includes('🔄 Sale')).map(x => { const m = parseInt((/^\[(\d+)'\]/.exec(x) || [])[1], 10); const parte = isNaN(m) ? '' : (m < 35 ? ` (1.ª parte, min ${m})` : m === 35 ? ' (en el descanso)' : ` (2.ª parte, ${m - 35} min después de empezar)`); return x.replace(/^\[\d+'\]\s*🔄\s*/, `${isNaN(m) ? '' : m + "' "}`) + parte; }); return cs.length ? cs.join(' | ') : 'Ninguno'; } catch (e) { return 'Sin datos'; } })()}
 CRONOLOGÍA: ${priorizarCronologia(cronologiaParaIA(), 15).join(' | ')}
 ${(() => { try { return iaExtrasPartido(); } catch (e) { return ''; } })()}
+${(() => { try { return iaDatosV287(rivalName); } catch (e) { return ''; } })()}
 ESTADÍSTICAS INDIVIDUALES DE ESTE PARTIDO (ordenadas por impacto /70):
 ${jugadoresData}
 ${temporadaTxt ? `
@@ -11608,7 +11674,7 @@ ${temporadaTxt}
 Responde SOLO con este JSON exacto (sin markdown, sin texto fuera del JSON):
 {
   "resumen": "frase de máximo 12 palabras resumen del partido, sin lemas",
-  "analisis": "análisis completo estructurado en secciones con emojis: ⚡ RENDIMIENTO COLECTIVO, 🏆 DESTACADOS, 📈 A MEJORAR COMO EQUIPO, 🔄 ROTACIONES Y MINUTOS, 📋 PARA EL PRÓXIMO PARTIDO"${MOSTRAR_NOTAS_IA ? `,
+  "analisis": "análisis de 300 a 450 palabras en secciones con emojis, en este orden: ⚡ RENDIMIENTO COLECTIVO, 🏆 DESTACADOS, 📈 A MEJORAR COMO EQUIPO, 🔄 ROTACIONES Y MINUTOS, 📋 PARA EL PRÓXIMO PARTIDO (quita las que no aporten en este partido)"${MOSTRAR_NOTAS_IA ? `,
   "notas": [{"id": ID_EXACTO_DEL_JUGADOR, "nota": nota_decimal_0_10, "comentario": "maximo 8 palabras"}]` : ''}
 }${MOSTRAR_NOTAS_IA ? `
 
