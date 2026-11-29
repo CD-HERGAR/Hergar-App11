@@ -664,6 +664,11 @@
             transition: all 0.2s ease;
             backdrop-filter: blur(4px);
         }
+        /* v290 · sustituido: no puede volver a entrar; botón para deshacer el cambio */
+        .bench-card.sust290 { opacity:.62; border-style:dashed !important; cursor:default; }
+        .bench-card.sust290 .bench-time { display:none; }
+        .bench-card .des290 { margin-left:auto; flex-shrink:0; background:rgba(245,166,35,.16); border:1px solid rgba(245,166,35,.6); color:#fbbf24; border-radius:8px; padding:5px 8px; font-size:11px; font-weight:800; cursor:pointer; opacity:1; }
+        .bench-card .sub290 { display:block; font-size:10px; color:#94a3b8; font-weight:600; margin-top:1px; }
         .bench-card:hover {
             background: rgba(30, 41, 59, 0.9);
             border-color: rgba(46, 213, 115, 0.2);
@@ -9599,13 +9604,23 @@
 
         const benchContainer = document.getElementById("benchContainer");
         benchContainer.innerHTML = "";
-        const benchSortedIds = [...benchIds].sort((a, b) => (playersData[a]?.dorsal || 0) - (playersData[b]?.dorsal || 0));
+        const sust290 = (id) => !!(partidoEmpezado && playersData[id] && playersData[id].sustituido290); // v290
+        const benchSortedIds = [...benchIds].sort((a, b) => (sust290(a) - sust290(b)) || ((playersData[a]?.dorsal || 0) - (playersData[b]?.dorsal || 0)));
         benchSortedIds.forEach(id => {
             const p = playersData[id];
             if (!p) return;
             const totalSittingSeconds = benchSittingTime[id] || 0;
             const sittingMinsDisplay = Math.floor(totalSittingSeconds / 60);
             const card = document.createElement("div");
+            if (sust290(id)) { // v290 · ya fue sustituido: no puede volver a entrar
+                const sx = p.sustituido290, ent = playersData[sx.por];
+                card.className = "bench-card sust290";
+                card.innerHTML = `<div class="bench-left" style="min-width:0;"><span class="rotation-dot">🔁</span><span class="bench-name">${p.dorsal}. ${p.name.split(' ')[0]}<span class="sub290">Cambiado en el ${sx.min}'${ent ? ` · entró ${ent.name.split(' ')[0]}` : ''}</span></span></div><button type="button" class="des290">↩️ Deshacer</button>`;
+                card.querySelector('.des290').addEventListener('click', (ev) => { ev.stopPropagation(); deshacerCambio290(id); });
+                card.addEventListener('click', () => mostrarToast(`🔁 ${p.name.split(' ')[0]} ya fue sustituido y no puede volver a entrar. Si fue un error, pulsa ↩️ Deshacer.`));
+                benchContainer.appendChild(card);
+                return;
+            }
             card.className = "bench-card" + (p.invitado ? " invitado" : ""); // v118
             let dotColor = "🟢";
             if (sittingMinsDisplay >= 20) dotColor = "🔴";
@@ -9653,6 +9668,7 @@
 
     function handleBenchPlayerClick(benchId) {
         if (matchFinished || selectedPlayerId === null) return;
+        if (partidoEmpezado && playersData[benchId] && playersData[benchId].sustituido290) { mostrarToast('🔁 Ya fue sustituido y no puede volver a entrar. Si fue un error, pulsa ↩️ Deshacer en el banquillo.'); return; } // v290
         const indexField = onFieldIds.indexOf(selectedPlayerId);
         const indexBench = benchIds.indexOf(benchId);
         if (indexField !== -1 && indexBench !== -1) {
@@ -9662,6 +9678,11 @@
             playersData[saleDelCampoId].minutosTandaActual = 0; 
             const minActualSust = Math.floor(getElapsedSeconds() / 60);
             if (partidoEmpezado) substitutionTimeline.push(`[${minActualSust}'] 🔄 Sale #${playersData[saleDelCampoId].dorsal} ${playersData[saleDelCampoId].name.split(' ')[0]} ➡️ Entra #${playersData[benchId].dorsal} ${playersData[benchId].name.split(' ')[0]}`);
+            if (partidoEmpezado) { // v290 · el que sale ya no puede volver; lo del que entra se guarda por si hay que deshacer el cambio
+                const en = playersData[benchId];
+                playersData[saleDelCampoId].sustituido290 = { min: minActualSust, por: benchId };
+                en.entro290 = { min: minActualSust, por: saleDelCampoId, seg0: en.minutosAcumulados || 0, lin0: Object.assign({}, en.segsPorLinea || {}), pue0: Object.assign({}, en.segsPorPuesto || {}), porAntes: !!en.fuePortero };
+            }
             onFieldIds[indexField] = benchId;
             benchIds[indexBench] = saleDelCampoId;
             // FIX: si el que entra ocupa la posición 0 (portero), marcarlo de forma persistente
@@ -9674,6 +9695,49 @@
             renderPlayers();
         }
     }
+
+    // v290 · aviso breve abajo (no hay otro aviso genérico en la app)
+    function mostrarToast(txt) {
+        let t = document.getElementById('toast290');
+        if (!t) { t = document.createElement('div'); t.id = 'toast290'; t.setAttribute('role', 'status'); t.style.cssText = 'position:fixed; left:12px; right:12px; bottom:calc(18px + env(safe-area-inset-bottom)); z-index:10700; background:#1e293b; color:#f8fafc; border:1px solid rgba(245,166,35,.5); border-radius:12px; padding:12px 14px; font-size:13px; font-weight:600; line-height:1.4; box-shadow:0 10px 30px rgba(0,0,0,.5); text-align:center; transition:opacity .25s; opacity:0; pointer-events:none;'; document.body.appendChild(t); }
+        t.textContent = txt; t.style.opacity = '1'; clearTimeout(t._h); t._h = setTimeout(() => { t.style.opacity = '0'; }, 3200);
+    }
+    // v290 · ↩️ Deshacer un cambio (te equivocaste de niño): el que salió vuelve a su sitio, el que entró vuelve al banquillo,
+    // los minutos (y los segundos por línea y puesto) que llevaba el que entró desde el cambio pasan al que vuelve,
+    // y el cambio se borra de la lista de cambios. Si el que entró ya ha salido, hay que deshacer antes ese otro cambio.
+    function deshacerCambio290(saleId) {
+        const s = playersData[saleId], sx = s && s.sustituido290; if (!sx) return;
+        const e = playersData[sx.por], ex = e && e.entro290;
+        if (!e || !ex || String(ex.por) !== String(saleId)) { delete s.sustituido290; saveState(); renderPlayers(); return; }
+        const idx = onFieldIds.indexOf(Number(sx.por)) >= 0 ? onFieldIds.indexOf(Number(sx.por)) : onFieldIds.indexOf(sx.por);
+        if (idx < 0) { alert(`${e.name.split(' ')[0]} ya no está en el campo. Deshaz primero el cambio en el que salió ${e.name.split(' ')[0]}.`); return; }
+        const d = Math.max(0, (e.minutosAcumulados || 0) - (ex.seg0 || 0)), dm = Math.floor(d / 60);
+        if (!confirm(`↩️ ¿Deshacer el cambio del ${sx.min}'?\n\nVuelve ${s.name.split(' ')[0]} al campo (al sitio de ${e.name.split(' ')[0]}) y ${e.name.split(' ')[0]} vuelve al banquillo.` + (d >= 30 ? `\n\nLos ${dm || 'menos de 1'}' que lleva ${e.name.split(' ')[0]} desde el cambio pasan a ${s.name.split(' ')[0]}.` : ''))) return;
+        logSnapshot();
+        try { volcarImpactoJugador(e); volcarImpactoJugador(s); } catch (er) {}
+        // minutos y segundos por línea / puesto desde el cambio: del que entró al que vuelve
+        e.minutosAcumulados = (e.minutosAcumulados || 0) - d; s.minutosAcumulados = (s.minutosAcumulados || 0) + d;
+        [['segsPorLinea', 'lin0'], ['segsPorPuesto', 'pue0']].forEach(([k, k0]) => {
+            const now = e[k] || {}, ini = ex[k0] || {}; if (!s[k]) s[k] = {};
+            Object.keys(now).forEach(q => { const dd = (now[q] || 0) - (ini[q] || 0); if (dd > 0) { now[q] -= dd; s[k][q] = (s[k][q] || 0) + dd; if (!now[q]) delete now[q]; } });
+        });
+        e.minutosTandaActual = 0; s.minutosTandaActual = (s.minutosTandaActual || 0) + d;
+        if (!ex.porAntes) { const enPor = e.segsPorLinea && e.segsPorLinea.portero; if (!enPor) delete e.fuePortero; }
+        if (idx === 0) s.fuePortero = true;
+        s.ultimoIndiceCampo = idx;
+        // al campo y al banquillo
+        onFieldIds[idx] = s.id != null ? s.id : Number(saleId);
+        const bi = benchIds.findIndex(x => String(x) === String(saleId)); if (bi >= 0) benchIds[bi] = e.id != null ? e.id : Number(sx.por);
+        benchSittingTime[sx.por] = 0;
+        // fuera de la lista de cambios (el último que coincida)
+        const re = new RegExp(`🔄 Sale #${String(s.dorsal).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\S+ ➡️ Entra #${String(e.dorsal).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} `);
+        for (let k = substitutionTimeline.length - 1; k >= 0; k--) { if (typeof substitutionTimeline[k] === 'string' && re.test(substitutionTimeline[k])) { substitutionTimeline.splice(k, 1); break; } }
+        delete s.sustituido290; delete e.entro290;
+        selectedPlayerId = null;
+        saveState(); renderPlayers();
+        mostrarToast(`↩️ Cambio deshecho: vuelve ${s.name.split(' ')[0]}`);
+    }
+    window.deshacerCambio290 = deshacerCambio290;
 
     function esPortero(id) {
         // FIX: antes solo miraba la posición ACTUAL en el campo (índice 0), así que un portero
