@@ -5134,9 +5134,9 @@
         const nom = id => { const j = (t.jugadores || {})[id] || playersData[id]; return j ? String(j.name || '').split(' ')[0] : '¿?'; };
         const nuevas = r.tramos[0].enlaces.filter(e => e.v < QM_CASI_NUEVA).slice(0, 4).map(e => `${nom(e.a)}-${nom(e.b)} (${e.pa} y ${e.pb})`);
         const T = r.tramos, fin = T[T.length - 1];
-        return `QUÍMICA DEL ONCE (cuánto habían jugado juntas las parejas de vecinos en los 4 partidos anteriores; 0-10): ${f1(r.q)}, once ${et}${media != null ? ` (media de la temporada ${f1(media)})` : ''}.`
-            + (nuevas.length ? ` Parejas casi nuevas en el once inicial: ${nuevas.join(', ')}.` : ' Todas las parejas del once inicial venían rodadas.')
-            + (T.length > 1 ? ` Once inicial ${f1(T[0].q)}; tras los cambios y recolocaciones, ${f1(fin.q)}.` : '');
+        // v288: sin cifras ni lista de parejas (la IA las copiaba con jerga); solo cómo venía el once, en palabras
+        return `QUÍMICA DEL ONCE (si las parejas de compañeros vecinos habían jugado juntas antes; menciónalo como mucho en una frase sencilla, sin números): el once venía ${et}${media != null ? (r.q < media - 0.5 ? ', menos rodado de lo habitual' : r.q > media + 0.5 ? ', más rodado de lo habitual' : '') : ''}.`
+            + (nuevas.length ? ` Había ${nuevas.length === 1 ? 'una pareja casi nueva' : 'varias parejas casi nuevas'} (por rotaciones o bajas).` : ' Las parejas del once venían rodadas.');
     }
     function iaExtrasPartido() {
         const L = [];
@@ -11623,7 +11623,7 @@ EXTENSIÓN (obligatorio): el análisis entero entre 300 y 450 palabras. Si una s
 
 ESTILO
 - Escribe como un buen cronista deportivo, en castellano natural de España: cuenta el partido, no recites estadísticas. Como mucho 2 o 3 cifras por frase y solo las que digan algo.
-- Nada de frases hechas ni giros raros ("de menos a más", "no bajó el pie del acelerador", "en casa ajena", "dice mucho de"…). Frases claras y directas.
+- Nada de frases hechas ni giros raros ("de menos a más", "no bajó el pie del acelerador", "en casa ajena", "dice mucho de", "tarde libre", "conexión entre líneas", "partido de referencia"…). Frases claras y directas.
 - No repitas la misma idea ni al mismo niño en varias secciones.
 
 REGLAS
@@ -11633,10 +11633,14 @@ REGLAS
 - Con el portero puedes dar su balance completo con nombre: paradas, paradas difíciles, goles recibidos y tiros a puerta que le llegaron (por ejemplo, "Mario: 4 paradas y 1 gol recibido en 5 tiros a puerta").
 - La única prohibición con los nombres: NUNCA asocies un nombre a los fallos (F y FI) ni culpes a nadie de un gol encajado (ni al portero ni a otro jugador), ni siquiera como ejemplo. Eso va siempre en colectivo o por líneas ("la defensa", "el centro del campo", "la delantera", "el equipo"), dicho con claridad y sin suavizarlo.
 - DESTACADOS: 4 o 5 jugadores como máximo, el MVP siempre entre ellos, elegidos por sus acciones e impacto /70 y, si lo merece, alguno por un trabajo menos visible (defensa, pases, minutos bien aprovechados). Una línea cada uno (dos como mucho), con lo más importante, no con todos sus números. No metas a nadie de relleno (por ejemplo, un portero con 2 paradas en una goleada).
-- A MEJORAR: sobre todo en colectivo y por lo que pasó en ESTE partido. Como mucho un niño con nombre, y solo por algo claro de hoy (no por sus números de la temporada). Si el partido fue muy superior, sé proporcionado: una o dos cosas concretas, sin buscarle tres pies al gato. No saques conclusiones de cifras pequeñas (2 fueras de juego no dicen nada).
+- A MEJORAR: sobre todo en colectivo y por lo que pasó en ESTE partido. Como mucho un niño con nombre, y solo por algo claro de hoy: PROHIBIDO usar aquí cifras de la temporada de un niño, y PROHIBIDO nombrar aquí a alguien que ya esté en DESTACADOS. Si el partido fue muy superior, sé proporcionado: una o dos cosas concretas, sin buscarle tres pies al gato. No saques conclusiones de cifras pequeñas (2 fueras de juego no dicen nada).
 - Nunca menciones a un niño para decir que no hizo nada, que no tuvo estadísticas o que "acumula experiencia": si no hay nada positivo y concreto que decir de él, no lo nombres.
 - ROTACIONES Y MINUTOS: solo si hay algo que contar (un debut, alguien que entró y cambió el partido, minutos muy repartidos o muy concentrados). La química, como mucho en una frase y en palabras sencillas ("el once tenía muchas parejas nuevas"), sin cifras de química ni listas de parejas.
 - PARA EL PRÓXIMO PARTIDO: usa el bloque PRÓXIMO PARTIDO (rival, cómo viene y lo que pasó en la ida, si la hubo) y una o dos ideas concretas que salgan de hoy. Si no hay próximo partido, quita la sección.
+- No atribuyas decisiones ni intenciones al cuerpo técnico (nada de "el cuerpo técnico aprovechó…" o "se decidió…"): di lo que pasó ("entraron cinco jugadores en la 2.ª parte").
+- No inventes causas: no relaciones un bajón con los cambios, la química u otra cosa si los datos no lo demuestran. Y no llames "sombra" o problema a algo menor en un partido muy superior.
+- Minutos: el minuto 0 de los datos es el primer minuto del partido; escríbelo "en el primer minuto", nunca "minuto 0".
+- Texto plano: sin markdown (nada de **negritas** ni #), solo los emojis de las secciones. La hora es la del CONTEXTO: si es por la mañana, nada de "tarde".
 - Las cifras del EQUIPO EN LA TEMPORADA, la LIGA y los porcentajes ya vienen calculados: cópialos, NUNCA cuentes, sumes ni calcules porcentajes tú.
 - Básate solo en los datos de abajo. Describe acciones que estén en los números: no inventes situaciones (rivales encima, combinaciones entre jugadores concretos), ni actitudes que no se pueden medir (concentración, intensidad, ganas), ni hables de la temporada o de partidos anteriores salvo con los datos de LIGA y TEMPORADA. No afirmes nada táctico que los datos no muestren (por ejemplo, "presionamos alto" o "dominamos por banda").
 - Usa los datos de TEMPORADA para comentar en 1-3 frases algo de algún jugador cuando sea relevante: su primer gol, una racha goleadora, que sea el máximo goleador o asistente, que hoy rinda por encima o por debajo de su media (/70), su puntería a lo largo de la temporada... Siempre con los números reales; si no hay nada destacable, no lo fuerces.
@@ -11719,7 +11723,7 @@ REGLAS DE LAS NOTAS: incluye una nota para CADA jugador de la lista (también lo
             const limpio = raw.replace(/```json|```/g, '').trim();
             const ini = limpio.indexOf('{'), fin = limpio.lastIndexOf('}');
             let parsed;
-            try { parsed = JSON.parse(ini >= 0 && fin > ini ? limpio.slice(ini, fin + 1) : limpio); }
+            try { parsed = JSON.parse(ini >= 0 && fin > ini ? limpio.slice(ini, fin + 1) : limpio); try { parsed.analisis = String(parsed.analisis || '').replace(/\*\*(.+?)\*\*/g, '$1'); } catch (e) {} }
             catch (e) { throw new Error('Respuesta IA no válida. Inténtalo de nuevo.'); }
             iaComparado = { modelo: otro, analisis: parsed.analisis || '', resumen: parsed.resumen || '' }; // v198
             if (btn) btn.style.display = 'none';
@@ -11806,6 +11810,7 @@ REGLAS DE LAS NOTAS: incluye una nota para CADA jugador de la lista (también lo
             let parsed;
             try { parsed = JSON.parse(raw.replace(/```json|```/g, '').trim()); }
             catch(e) { throw new Error('Respuesta IA no válida. Inténtalo de nuevo.'); }
+            try { if (parsed && typeof parsed.analisis === 'string') parsed.analisis = parsed.analisis.replace(/\*\*(.+?)\*\*/g, '$1').replace(/(^|\n)#+\s*/g, '$1'); } catch (e) {} // v288: sin markdown
 
             // Guardar notas individuales
             // FIX v58: la IA recibía solo el dorsal y devolvía notas con un id que no existía en
@@ -12010,6 +12015,7 @@ Responde SOLO con este JSON exacto (sin markdown, sin texto fuera del JSON). En 
             let parsed;
             try { parsed = JSON.parse(raw.replace(/```json|```/g, '').trim()); }
             catch(e) { throw new Error('Respuesta IA no válida. Inténtalo de nuevo.'); }
+            try { if (parsed && typeof parsed.analisis === 'string') parsed.analisis = parsed.analisis.replace(/\*\*(.+?)\*\*/g, '$1').replace(/(^|\n)#+\s*/g, '$1'); } catch (e) {} // v288: sin markdown
 
             const guardadas = guardarNotasIADesdeRespuesta(parsed);
             if (guardadas === 0) throw new Error('La IA no devolvió notas válidas. Inténtalo de nuevo.');
