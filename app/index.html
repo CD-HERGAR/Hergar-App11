@@ -25424,6 +25424,16 @@ Responde SOLO con este JSON, sin markdown ni texto fuera: {"partidos":[{"jornada
                 <div class="vis-nota">Cada móvil cuenta como estaba la última vez que entró. Si muchos no instalan, toca explicar cómo; si no activan los avisos, recordarlo en el grupo.</div>
             </div>`;
     }
+    // v291 · 🙂 qué visor usa cada móvil (visor v358: sencillo o completo)
+    function bloqueModo(U, dias, hoy) {
+        const cuenta = (L) => { const o = { s: 0, c: 0, n: 0 }; L.forEach(r => { if (r.md === 's') o.s++; else if (r.md === 'c') o.c++; else o.n++; }); return o; };
+        const A = cuenta(U.ult), H = cuenta(Object.values((dias && dias[hoy]) || {}).filter(r => r && typeof r === 'object')), con = A.s + A.c;
+        let h = `<div class="vis-card"><div class="vis-tit">🙂 Qué visor usan <small>· ${pl(U.ult.length, 'móvil', 'móviles')} en 30 días</small></div>`;
+        if (!con) return h + `<div class="vis-nota" style="font-size:12.5px; color:#cbd5e1;">Aún no hay datos. Empieza a contarse con el visor v358: irá apareciendo según entre la gente con el visor nuevo.</div></div>`;
+        h += filaBarra('🙂 Visor sencillo', A.s, con, '#f5a623') + filaBarra('📊 Visor completo', A.c, con, '#e11d48');
+        if (H.s + H.c) h += `<div class="vis-fila"><span>Hoy</span><b>${H.s} sencillo · ${H.c} completo</b></div>`;
+        return h + `<div class="vis-nota">Cada móvil cuenta como estaba la última vez que entró.${A.n ? ' Además, ' + pl(A.n, 'móvil aún no ha', 'móviles aún no han') + ' entrado con el visor nuevo, así que no se sabe cuál usa.' : ''}</div></div>`;
+    }
     let vMh = '30'; // v260: «Mi hijo» de cada niño — '30' (últimos 30 días), 'hoy', 'ayer' o un día 'AAAA-MM-DD'
     window.visMh = (k) => { vMh = k; render(); };
     function bloqueMiHijo(U, dias, hoy) {
@@ -25692,7 +25702,7 @@ Responde SOLO con este JSON, sin markdown ni texto fuera: {"partidos":[{"jornada
             return;
         }
         const fp = partidosFechas(), U = ultimos30(dias, hoy);
-        html += bloqueResumen(dias, hoy) + bloqueGrafico(dias, hoy, fp) + bloqueHoras(dias, hoy, fp) + bloqueRecords(dias, hoy, fp) + bloqueNuevos(dias, hoy) + bloqueTipos(U, dias, hoy, fp) + bloqueLlegan(U, dias, hoy) + bloqueTiempo(U, dias, hoy, fp) + bloqueEmbudo(U) + bloqueMiHijo(U, dias, hoy) + bloqueQuien(dias, hoy, fp) + bloqueQueSeMira(U) + bloqueDirecto(dias) + bloqueMoviles(U); // v257
+        html += bloqueResumen(dias, hoy) + bloqueGrafico(dias, hoy, fp) + bloqueHoras(dias, hoy, fp) + bloqueRecords(dias, hoy, fp) + bloqueNuevos(dias, hoy) + bloqueTipos(U, dias, hoy, fp) + bloqueLlegan(U, dias, hoy) + bloqueTiempo(U, dias, hoy, fp) + bloqueEmbudo(U) + bloqueModo(U, dias, hoy) + bloqueMiHijo(U, dias, hoy) + bloqueQuien(dias, hoy, fp) + bloqueQueSeMira(U) + bloqueDirecto(dias) + bloqueMoviles(U); // v257
         html += `<div style="border:1px dashed rgba(255,255,255,0.2); border-radius:14px; padding:12px 14px; font-size:12px; line-height:1.5; color:#cbd5e1;">Cuenta móviles, no personas: quien entra con el móvil y con la tableta cuenta dos veces, y si alguien borra los datos del navegador cuenta como nuevo. No se guarda ningún nombre de quien entra; desde la v268 del visor sí qué niño tiene en «Mi hijo» y de qué niños abre la ficha (solo lo ves tú).</div>` + noContarHTML();
         cont.innerHTML = html;
     }
