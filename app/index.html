@@ -8590,6 +8590,7 @@
             jugadores: jugadoresLive,
             // BUG FIX v57: los fallos se siguen registrando y contando igual que siempre
             // (cronología local, informe, PDF, stats...), solo se ocultan en el visor en vivo.
+            fuego: (() => { try { return fuegoAccionesV292(); } catch (e) { return null; } })(), // v292 · 🔥 On fire en el visor
             eventos: substitutionTimeline.filter(line => !line.includes('❌ Fallo') && !line.includes('💥 Fallo importante') && !line.includes('❌ Penalti fallado') && !line.includes('⏩')).slice(-30),
             momentumData,
             // v92: goles con minuto para la probabilidad de ganar en directo del visor
@@ -8813,6 +8814,36 @@
             j[id] = { c: c.map(v => v ? String(v) : '').join(','), a: a.map(num).join(',') };
         });
         return ini > 0 ? { v: 1, ini, j } : { v: 1, j };
+    }
+    // ── v292 · 🔥 ON FIRE: las acciones buenas de cada niño con su minuto ──
+    // Sale de la cronología (así vale también para lo apuntado por voz, «Llegué tarde» y los partidos del delegado,
+    // y deshacer una acción la quita sola). Se envía al visor en directo (matchData.fuego) y se guarda con el partido
+    // (partido.fuego). Formato: { v:1, j:{ id:'7g,9r,12pc' }, s:{ id:minuto en que dejó el campo (cambio o roja) } }
+    // Códigos: g gol · a asistencia · pc pase clave · pa pase al área · r regate · t tiro a puerta (o al palo)
+    //          d acción defensiva · dc acción defensiva clave · p parada (también la difícil y el penalti parado)
+    const FUEGO_COD_V292 = [
+        [/^⚽ Gol de penalti #(\S+) (\S+)/, 'g'], [/^⚽ Gol #(\S+) (\S+)/, 'g'], [/^👟 Asistencia #(\S+) (\S+)/, 'a'],
+        [/^🔑 Pase clave #(\S+) (\S+)/, 'pc'], [/^📯 Pase al área #(\S+) (\S+)/, 'pa'], [/^🌀 Regate[^#]*#(\S+) (\S+)/, 'r'],
+        [/^🎯 Disparo a puerta #(\S+) (\S+)/, 't'], [/^🛡️⭐ Acción defensiva clave #(\S+) (\S+)/, 'dc'],
+        [/^🛡️ Acción defensiva #(\S+) (\S+)/, 'd'], [/^🧤 [^#]*#(\S+) (\S+)/, 'p']
+    ];
+    function fuegoAccionesV292() {
+        const porDorsal = {};
+        Object.values(playersData).forEach(p => { if (p && p.dorsal != null) (porDorsal[String(p.dorsal)] = porDorsal[String(p.dorsal)] || []).push(p); });
+        const buscar = (d, nombre) => { const c = porDorsal[String(d)] || []; return c.find(p => (p.name || '').split(' ')[0] === nombre) || c.find(p => p.convocado) || c[0] || null; };
+        const j = {}, s = {};
+        (substitutionTimeline || []).forEach(linea => {
+            const m = /^\[(\d+)'\]\s*(.*)$/.exec(String(linea)); if (!m) return;
+            const min = parseInt(m[1], 10), t = m[2]; let g;
+            if ((g = /^🔄 Sale #(\S+) (\S+) ➡️/.exec(t))) { const p = buscar(g[1], g[2]); if (p) s[p.id] = min; return; }
+            if ((g = /^🟥 Roja directa #(\S+) (\S+)/.exec(t)) || (/DOBLE AMARILLA/.test(t) && (g = /^🟨 Amarilla #(\S+) (\S+)/.exec(t)))) { const p = buscar(g[1], g[2]); if (p) s[p.id] = min; return; }
+            for (const [re, cod] of FUEGO_COD_V292) {
+                if ((g = re.exec(t))) { const p = buscar(g[1], g[2]); if (p) (j[p.id] = j[p.id] || []).push(min + cod); break; }
+            }
+        });
+        const out = {};
+        Object.keys(j).forEach(id => { out[id] = j[id].join(','); });
+        return Object.keys(out).length ? { v: 1, j: out, s } : null;
     }
     let playersData = {};
     let onFieldIds = [];
@@ -16268,6 +16299,7 @@ Responde SOLO con este JSON exacto (sin markdown, sin texto fuera del JSON). En 
         partido.reglaTirosFuera = 194; // v194: tiros fuera de más ya con la regla nueva
         partido.reglaDefensa = 207; // v207: defensa según el puesto ya aplicada en directo
         try { const mm = codificarMinutoV145(); if (mm) partido.minutos = mm; } catch (e) { console.error('Minuto a minuto:', e); } // v145
+        try { const fu = fuegoAccionesV292(); if (fu) partido.fuego = fu; } catch (e) { console.error('On fire:', e); } // v292
         if (!sim) { try { const pz = posParaPartido(); if (pz) partido.posesion = pz; } catch (e) { console.error('Posesión:', e); } } // v246
         if (!sim) { try { const dp = dlgPendiente(); if (dp && dp.st && dp.code) { partido.dlg = dp.st; partido.dlgCode = dp.code; if (!dp.st.fjfc) partido.sinApuntar = ['fj', 'fc']; } } catch (e) {} } // v190: los apuntes del delegado se quedan con el partido (para revisarlos después)
         t.partidos.push(partido);
