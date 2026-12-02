@@ -22167,6 +22167,21 @@ Responde SOLO con este JSON: {"localId":null,"visitanteId":null,"golesLocal":nul
         if (v >= 2) L.push(`- El equipo lleva ${v} victorias seguidas${v === maxV ? ' (su mejor racha de la temporada)' : ''}.`);
         else if (sp >= 3) L.push(`- El equipo lleva ${sp} partidos seguidos sin perder.`);
         if (mc >= 3) L.push(`- El equipo ha marcado en sus ${mc} últimos partidos.`);
+        // v294 · A punto de: rachas que se pueden igualar o batir en este partido (igual que «🔔 A punto de…» del visor; la titularidad no entra)
+        try {
+            const sec = (oks) => { let act = 0, max = 0; oks.forEach(o => { if (o) { act++; if (act > max) max = act; } else act = 0; }); return { act, max }; };
+            const AP = [];
+            [[p => p.resultado === 'V', 'gana', 'victorias seguidas'], [p => p.resultado !== 'D', 'no pierde', 'partidos sin perder'], [p => (Number(p.golesLocal) || 0) > 0, 'marca', 'partidos seguidos marcando'], [p => (Number(p.golesRival) || 0) === 0, 'no encaja', 'porterías a cero seguidas']].forEach(([f, si, u]) => {
+                const r = sec(ps.map(f));
+                if (r.max >= 2 && r.act >= 1 && (r.act === r.max || r.act === r.max - 1)) AP.push(`- A punto de: si el Hergar ${si}, ${r.act === r.max ? 'bate' : 'iguala'} su récord de la temporada (${r.act + 1} ${u}; ahora lleva ${r.act}).`);
+            });
+            [['goles', 'marca', 'partidos seguidos marcando'], ['asistencias', 'da una asistencia', 'partidos seguidos con asistencia']].forEach(([k, si, u]) => {
+                const R = js.map(j => { const oks = []; ps.forEach(p => { const h = hist(j, p); if (h && ((h.mins || 0) > 0 || h.goles || h.asistencias)) oks.push((h[k] || 0) > 0); }); return Object.assign({ j }, sec(oks)); });
+                const rec = Math.max(0, ...R.map(x => x.max));
+                R.filter(x => x.act >= 2 && rec >= 2 && (x.act === rec || x.act === rec - 1)).forEach(x => AP.push(`- A punto de: ${nom(x.j)} lleva ${x.act} ${u}; si ${si}, ${x.act === rec ? 'bate' : 'iguala'} el récord de la temporada (${rec}).`));
+            });
+            AP.slice(0, 3).forEach(x => L.push(x));
+        } catch (e) { console.error('Previa IA (a punto de):', e); }
         return L.length ? `\nDATOS INDIVIDUALES Y RACHAS DEL HERGAR (de su temporada, todos los partidos, no solo la Liga):\n${L.join('\n')}` : '';
     }
     // Todo lo que sabe la IA, en texto. Los porcentajes salen del mismo cálculo que la tarjeta del visor.
