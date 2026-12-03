@@ -1596,6 +1596,9 @@
             <span style="color:#2ed573; font-weight:700;">📡 Compartiendo en vivo</span>
             <a id="liveShareLink" href="#" target="_blank" style="background:#25d366; color:#fff; text-decoration:none; padding:6px 10px; border-radius:8px; font-weight:700; font-size:11px;">📲 Enviar por WhatsApp</a>
         </div>
+        <!-- v295 · 🔁 Tomar el relevo del delegado: tarjeta en la previa mientras el delegado apunta, y franja durante el partido -->
+        <div id="relevoCard" style="display:none;"></div>
+        <div id="relevoBar" style="display:none; margin-top:8px; background:rgba(93,173,226,.1); border:1px solid rgba(93,173,226,.4); border-radius:10px; padding:7px 10px; font-size:11.5px; font-weight:700; color:#9fd0f0;"></div>
         
         <div class="controls-grid">
             <div class="controls-row" style="flex-wrap:nowrap;">
@@ -8527,6 +8530,7 @@
         if (!compartirEnVivo || !matchShareCode || !window.__hergarFirebaseSet) return;
         if (esPartidoPruebaDelegado()) return; // v182
         const payload = payloadPartidoActual();
+        try { const dp = dlgPendiente(); if (dp && dp.relevo && dp.code === matchShareCode) payload.relevo = { ts: dp.relevo.ts || 0, min: Math.floor((dp.relevo.t || 0) / 60), tomado: true }; } catch (e) {} // v295: el móvil del delegado sigue bloqueado
         window.__hergarFirebaseSet(`matches/${matchShareCode}`, payload);
         if (delegadoMandaEnVisor()) return; // v272: el visor sigue en el partido del delegado hasta que lo cargues
         window.__hergarFirebaseSet('lastMatchCode', { secret: HERGAR_LIVE_SECRET, code: matchShareCode, actualizado: Date.now() });
@@ -12517,6 +12521,7 @@ Responde SOLO con este JSON exacto (sin markdown, sin texto fuera del JSON). En 
     // de partido, parado al final: se revisa, se pide el análisis IA y se pulsa FINAL como siempre.
     const DLG_KEY = 'hergar_F11_delegado';           // { code, pin } del último partido pasado al delegado
     const DLG_PEND_KEY = 'hergar_F11_delegadoPend';   // { code, fecha } partido cargado del delegado pendiente de FINAL/guardar
+    const DLG_PRUEBA_KEY = 'hergar_F11_delegadoPrueba'; // v295: { code, ts } del último enlace de prueba (para probar el relevo)
     const DLG_URL = 'https://javigarblanc-blip.github.io/Hergar-Live/delegado.html';
     function dlgLeer(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
     function dlgPendiente() { return dlgLeer(DLG_PEND_KEY); }
@@ -12617,6 +12622,7 @@ Responde SOLO con este JSON exacto (sin markdown, sin texto fuera del JSON). En 
         const res = await window.__hergarFirebaseSet('matches/' + cfg.code, payload);
         if (!res || !res.ok) { pon('❌ No se pudo preparar en la nube: ' + ((res && res.error) || 'error desconocido'), '#ff6b7a'); return; }
         pon('');
+        try { localStorage.setItem(DLG_PRUEBA_KEY, JSON.stringify({ code: cfg.code, ts: Date.now() })); } catch (e) {} // v295: para probar también el relevo
         const url = `${DLG_URL}?m=${cfg.code}&prueba=1`;
         const texto = `🧪 PRUEBA del delegado (no sale en el visor):\n${url}\n\nCódigo: ${cfg.pin}`;
         dlgModal(`
@@ -12828,6 +12834,268 @@ Responde SOLO con este JSON exacto (sin markdown, sin texto fuera del JSON). En 
     }
     function dlgFechaPartido() { const p = dlgPendiente(); return (p && p.fecha) || null; }
     function dlgOlvidarPendiente() { try { localStorage.removeItem(DLG_PEND_KEY); } catch (e) {} }
+
+    // ── v295 · 🔁 TOMAR EL RELEVO DEL DELEGADO ─────────────────────────────────────────────
+    // El delegado empieza el partido y tú, al llegar, sigues en tu app en el punto exacto (en cualquier minuto).
+    // 1) En la previa sale una tarjeta mientras el partido que pasaste al delegado (o el de prueba) está en juego.
+    // 2) Al pulsar, se marca «relevo» dentro de matches/CÓDIGO (mismo nodo: no hay que tocar las reglas de Firebase) y se
+    //    espera unos segundos a que el móvil del delegado haga su último envío y se bloquee (acuse).
+    // 3) Se rehace lo que apuntó con el motor de «📥 Partido del delegado», con el reloj en su punto (corriendo si corría),
+    //    y la app publica en el MISMO código: el visor no cambia de partido. Nada de INICIAR.
+    const rlvArr = (v) => (Array.isArray(v) ? v : Object.values(v || {})).filter(x => x != null);
+    const rlvSubs = {}; // código → { prueba, rival, st, rel, offs }
+    let rlvTomando = false, rlvPend = null;
+    function rlvReloj(st) {
+        if (!st) return 0;
+        const a = Number(st.acum) || 0;
+        return st.desde ? a + Math.max(0, Math.floor((Date.now() - Number(st.desde)) / 1000)) : a;
+    }
+    function rlvCandidatos() {
+        const out = [];
+        const c = dlgLeer(DLG_KEY);
+        if (c && c.code && !c.cargado && c.ts && Date.now() - c.ts < 4 * 86400000) out.push({ code: c.code, prueba: false, rival: c.rival || 'RIVAL' });
+        const p = dlgLeer(DLG_PRUEBA_KEY);
+        if (p && p.code && p.ts && Date.now() - p.ts < 86400000 && !(c && c.code === p.code)) out.push({ code: p.code, prueba: true, rival: 'PRUEBA' });
+        return out;
+    }
+    function rlvVigilar() {
+        const lista = (partidoEmpezado || matchFinished) ? [] : rlvCandidatos();
+        const codes = lista.map(x => x.code);
+        Object.keys(rlvSubs).forEach(k => {
+            if (codes.includes(k)) return;
+            (rlvSubs[k].offs || []).forEach(f => { try { if (typeof f === 'function') f(); } catch (e) {} });
+            delete rlvSubs[k];
+        });
+        if (window.__hergarFirebaseOn) lista.forEach(x => {
+            if (rlvSubs[x.code]) return;
+            const s = rlvSubs[x.code] = { prueba: x.prueba, rival: x.rival, st: null, rel: null, offs: [] };
+            s.offs.push(window.__hergarFirebaseOn('matches/' + x.code + '/delegado/st', v => { s.st = v; rlvPintar(); }));
+            s.offs.push(window.__hergarFirebaseOn('matches/' + x.code + '/relevo', v => { s.rel = v; rlvPintar(); }));
+        });
+        rlvPintar();
+    }
+    function rlvActivo() {
+        if (partidoEmpezado || matchFinished) return null;
+        for (const x of rlvCandidatos()) {
+            const s = rlvSubs[x.code];
+            if (!s || !s.st || s.st.fase !== 'directo') continue;
+            if (s.rel && !s.rel.devuelto) continue; // ya lo tomó alguien
+            return { code: x.code, prueba: x.prueba, rival: x.rival, st: s.st };
+        }
+        return null;
+    }
+    function rlvResumen(st) {
+        const evs = rlvArr(st.ev);
+        const n = (k) => evs.filter(e => e.k === k).length;
+        return {
+            acciones: evs.filter(e => !['sub', 'swap', 'form', 'golR', 'tfR', 'palR', 'par', 'parD', 'cf', 'cc', 'fc', 'fjR', 'taR', 'trR', 'penRG', 'penRP', 'penRF'].includes(e.k)).length,
+            cambios: n('sub'), tarjetas: n('am') + n('ro'), paradas: n('par') + n('parD'), cf: n('cf'), cc: n('cc'),
+            goles: evs.filter(e => e.k === 'gol' || e.k === 'penFG').map(e => { const p = playersData[Number(e.j)]; const a = e.a != null ? playersData[Number(e.a)] : null; return `${p ? (p.name || '').split(' ')[0] : '¿?'} ${Math.floor((Number(e.t) || 0) / 60)}'${a ? ` (${(a.name || '').split(' ')[0]})` : ''}`; })
+        };
+    }
+    function rlvPintar() {
+        const card = document.getElementById('relevoCard');
+        if (card) {
+            const a = rlvActivo();
+            if (!a) { if (card.style.display !== 'none') { card.style.display = 'none'; card.innerHTML = ''; card._html = ''; } }
+            else {
+                const st = a.st, R = rlvResumen(st), c = rlvReloj(st);
+                const parte = Number(st.parte) === 2 ? (c <= 2100 && !st.desde ? 'descanso' : '2ª parte') : '1ª parte';
+                card.style.display = 'block';
+                const html = `<div style="margin-top:8px; border:1.5px solid rgba(93,173,226,.55); background:linear-gradient(180deg,rgba(93,173,226,.10),rgba(93,173,226,.03)); border-radius:16px; padding:12px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                        <span style="font-family:'Montserrat',sans-serif; font-weight:800; font-size:11px; letter-spacing:.6px; color:#5dade2;"><span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:#ff4757; margin-right:6px;"></span>EL DELEGADO ESTÁ APUNTANDO</span>
+                        ${a.prueba ? '<span style="font-size:10px; font-weight:800; color:#0b0f14; background:#f5a623; border-radius:6px; padding:2px 6px;">🧪 PRUEBA</span>' : ''}
+                    </div>
+                    <div style="display:flex; align-items:center; justify-content:center; gap:14px; margin:10px 0 6px;">
+                        <div style="font-family:'Montserrat',sans-serif; font-weight:800; font-size:11px; color:#ff5577; width:66px;">HERGAR</div>
+                        <div style="font-family:'Montserrat',sans-serif; font-weight:900; font-size:32px; color:#fff;">${Number(st.gl) || 0}</div>
+                        <div style="text-align:center;"><div id="rlvClk" style="font-family:'Montserrat',sans-serif; font-weight:900; font-size:17px; color:${st.desde ? '#f5a623' : '#ff6b7a'};"></div><div style="font-size:10px; color:#94a3b8;">${parte}${st.desde ? '' : ' · parado'}</div></div>
+                        <div style="font-family:'Montserrat',sans-serif; font-weight:900; font-size:32px; color:#fff;">${Number(st.gr) || 0}</div>
+                        <div style="font-family:'Montserrat',sans-serif; font-weight:800; font-size:11px; color:#e2e8f0; width:66px; text-align:right; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${ltEsc(String(a.rival).toUpperCase())}</div>
+                    </div>
+                    <div style="display:flex; flex-wrap:wrap; gap:5px; justify-content:center; margin:6px 0 10px; font-size:11px;">
+                        <span style="background:#0f141b; border:1px solid rgba(255,255,255,.08); border-radius:8px; padding:4px 8px;">⚡ ${R.acciones} acciones</span>
+                        <span style="background:#0f141b; border:1px solid rgba(255,255,255,.08); border-radius:8px; padding:4px 8px;">🔄 ${R.cambios} ${R.cambios === 1 ? 'cambio' : 'cambios'}</span>
+                        <span style="background:#0f141b; border:1px solid rgba(255,255,255,.08); border-radius:8px; padding:4px 8px;">🟨 ${R.tarjetas}</span>
+                        <span style="background:#0f141b; border:1px solid rgba(255,255,255,.08); border-radius:8px; padding:4px 8px;">1-${ltEsc(st.form || '')}</span>
+                    </div>
+                    <button type="button" onclick="tomarRelevo()" style="width:100%; min-height:54px; border-radius:14px; border:0; background:#5dade2; color:#06121c; font-family:'Montserrat',sans-serif; font-weight:900; font-size:15px;">🔁 Tomar el relevo</button>
+                    <div style="font-size:11.5px; color:#94a3b8; text-align:center; margin-top:8px; line-height:1.4;">Se carga todo lo apuntado y sigues tú en directo desde este minuto. No pulses ▶ INICIAR.</div>
+                </div>`;
+                if (card._html !== html) { card._html = html; card.innerHTML = html; } // solo si cambia algo: así no se pierde un toque
+                const ck = document.getElementById('rlvClk'); if (ck) ck.textContent = formatTime(c);
+            }
+        }
+        const bar = document.getElementById('relevoBar');
+        if (bar) {
+            const dp = dlgPendiente();
+            if (dp && dp.relevo && (partidoEmpezado || matchFinished)) {
+                const txt = `🔁 Relevo en el ${Math.floor((Number(dp.relevo.t) || 0) / 60)}' · hasta ahí apuntó el delegado${dp.prueba ? ' · 🧪 prueba (no se guarda ni sale en el visor)' : ''}`;
+                if (bar.textContent !== txt) bar.textContent = txt;
+                bar.style.display = 'block';
+            } else if (bar.style.display !== 'none') bar.style.display = 'none';
+        }
+    }
+    setTimeout(() => {
+        try { rlvVigilar(); } catch (e) { console.warn('Relevo:', e); }
+        setInterval(() => { try { rlvVigilar(); } catch (e) {} }, 4000);
+        setInterval(() => { // el reloj de la tarjeta corre solo
+            try { const a = rlvActivo(), el = document.getElementById('rlvClk'); if (a && el) el.textContent = formatTime(rlvReloj(a.st)); } catch (e) {}
+        }, 1000);
+    }, 2500);
+
+    window.tomarRelevo = async function () {
+        if (rlvTomando) return;
+        if (partidoEmpezado || matchFinished) { alert('Ya hay un partido en la pantalla de partido.'); return; }
+        const a = rlvActivo();
+        if (!a) { alert('El partido del delegado ya no está en juego.'); return; }
+        if (!window.__hergarFirebaseGet || !window.__hergarFirebaseSet) { alert('La conexión con la nube aún no está lista. Espera unos segundos.'); return; }
+        const r = await window.__hergarFirebaseGet('matches/' + a.code);
+        const d = r && r.ok && r.val && r.val.delegado, st = d && d.st;
+        if (!st || st.fase !== 'directo') { alert(r && !r.ok ? '❌ No se pudo leer de la nube: ' + r.error : 'El partido del delegado ya no está en juego.'); return; }
+        const conv = rlvArr(d.convocados);
+        const faltan = conv.filter(p => !playersData[p.id]).map(p => `${p.dorsal} ${p.name}`);
+        if (faltan.length) { alert('Estos convocados no están en la plantilla de este móvil, así que no se puede tomar el relevo:\n\n' + faltan.join('\n')); return; }
+        const once = rlvArr(st.onceInicial).map(Number);
+        if (once.length !== 11 || once.some(id => !playersData[id])) { alert('Al partido del delegado le falta la alineación inicial. No se puede tomar el relevo.'); return; }
+        const c = rlvReloj(st), R = rlvResumen(st), min = Math.floor(c / 60);
+        const parte = Number(st.parte) === 2 ? (c <= 2100 && !st.desde ? 'descanso' : '2ª parte') : '1ª parte';
+        const enCampo = rlvArr(st.slots).filter(x => x != null).length;
+        const cc = st.convCambios || {};
+        const nConv = rlvArr(st.conv).length || conv.length;
+        const menos = rlvArr(cc.menos).map(Number).map(id => playersData[id] ? (playersData[id].name || '').split(' ')[0] : null).filter(Boolean);
+        const fila = (k, v) => `<div style="display:flex; justify-content:space-between; gap:10px; padding:7px 0; border-top:1px solid rgba(255,255,255,.06);"><span>${k}</span><span style="text-align:right; font-weight:700;">${v}</span></div>`;
+        rlvPend = { code: a.code, prueba: a.prueba };
+        dlgModal(`
+            <div style="font-family:'Montserrat',sans-serif; font-weight:900; font-size:16px; color:#5dade2;">🔁 Tomar el relevo${a.prueba ? ' · 🧪 PRUEBA' : ''}</div>
+            <div style="color:#94a3b8; margin:2px 0 10px;">Esto es lo que trae del móvil del delegado</div>
+            <div style="background:#0b1220; border:1px solid rgba(255,255,255,.08); border-radius:12px; padding:4px 12px;">
+                ${fila('⏱ Reloj', `${formatTime(c)} · ${parte} · ${st.desde ? 'en marcha' : 'parado'}`)}
+                ${fila('⚽ Marcador', `${Number(st.gl) || 0} – ${Number(st.gr) || 0}${R.goles.length ? ' · ' + ltEsc(R.goles.join(', ')) : ''}`)}
+                ${fila('🏟️ En el campo', `1-${ltEsc(st.form || '')} · ${enCampo} niños en su puesto`)}
+                ${fila('🔄 Cambios', R.cambios)}
+                ${fila('⚡ Acciones de cada niño', R.acciones)}
+                ${fila('🧤 · ⛳', `${R.paradas} paradas · ${R.cf}–${R.cc} córners`)}
+                ${fila('📝 Convocatoria', `${nConv}${menos.length ? ' (faltan ' + ltEsc(menos.join(', ')) + ')' : ''}`)}
+            </div>
+            <div style="margin-top:10px; background:rgba(93,173,226,.1); border:1px solid rgba(93,173,226,.35); color:#9fd0f0; border-radius:11px; padding:9px 10px; font-size:12px; font-weight:700;">📲 Al tomarlo, el móvil del delegado deja de apuntar al momento y le sale un aviso. Nada se apunta dos veces.</div>
+            <div style="margin-top:8px; background:rgba(245,166,35,.1); border:1px solid rgba(245,166,35,.35); color:#f5c26b; border-radius:11px; padding:9px 10px; font-size:12px; font-weight:700;">${st.desde ? 'El reloj sigue corriendo en tu app: no pulses ▶ INICIAR.' : (parte === 'descanso' ? 'Estáis en el descanso: cuando empiece la 2ª parte pulsa «▶ 2º TIEMPO».' : 'El reloj está parado: pulsa ▶ REANUDAR cuando se reanude el juego.')} La posesión solo contaría desde ahora: al final decides si se publica.</div>
+            <div id="rlvEstado" style="display:none; margin-top:10px; text-align:center; color:#9fd0f0; font-weight:700;"></div>
+            <button id="rlvSi" onclick="rlvConfirmar()" style="margin-top:12px; width:100%; min-height:52px; border-radius:12px; border:0; background:#5dade2; color:#06121c; font-family:'Montserrat',sans-serif; font-weight:900; font-size:15px;">🔁 Tomar el relevo en el ${min}'</button>
+            <button id="rlvNo" onclick="dlgCerrar()" style="margin-top:8px; width:100%; min-height:46px; border-radius:12px; border:1px solid rgba(255,255,255,.12); background:transparent; color:#e2e8f0; font-weight:700;">Cancelar</button>`);
+    };
+
+    const rlvEspera = (ms) => new Promise(ok => setTimeout(ok, ms));
+    window.rlvConfirmar = async function () {
+        if (rlvTomando || !rlvPend) return;
+        if (partidoEmpezado || matchFinished) { dlgCerrar(); return; }
+        rlvTomando = true;
+        const { code, prueba } = rlvPend;
+        const est = (t) => { const e = document.getElementById('rlvEstado'); if (e) { e.style.display = 'block'; e.textContent = t; } };
+        const si = document.getElementById('rlvSi'), no = document.getElementById('rlvNo');
+        if (si) si.disabled = true; if (no) no.style.display = 'none';
+        try {
+            est('⏳ Avisando al delegado…');
+            const r = await window.__hergarFirebaseGet('matches/' + code);
+            const nodo = r && r.ok && r.val;
+            const st0 = nodo && nodo.delegado && nodo.delegado.st;
+            if (!st0 || st0.fase !== 'directo') { dlgCerrar(); alert(r && !r.ok ? '❌ No se pudo leer de la nube: ' + r.error : 'El partido del delegado ya no está en juego (¿ha pulsado Final?). Si ha terminado, usa «📥 Partido del delegado».'); return; }
+            const ts = Date.now();
+            nodo.relevo = { ts, min: Math.floor(rlvReloj(st0) / 60) };
+            nodo.actualizado = Date.now();
+            const w = await window.__hergarFirebaseSet('matches/' + code, nodo);
+            if (!w || !w.ok) { dlgCerrar(); alert('❌ No se pudo avisar al delegado: ' + ((w && w.error) || 'sin conexión') + '\n\nNo se ha cambiado nada.'); return; }
+            // Acuse: el delegado hace su último envío (con todo lo que llevaba) y se bloquea. Como mucho ~8 s.
+            let ack = false, n2 = null;
+            for (let i = 0; i < 14 && !ack; i++) {
+                await rlvEspera(600);
+                const q = await window.__hergarFirebaseGet('matches/' + code);
+                if (q && q.ok && q.val) { n2 = q.val; ack = !!(n2.relevo && n2.relevo.ts === ts && n2.relevo.ack); }
+            }
+            const d = (n2 && n2.delegado) || nodo.delegado;
+            const st = (n2 && n2.delegado && n2.delegado.st) || st0;
+            if (st.fase !== 'directo') { // terminó justo ahora: se deja como estaba
+                try { const z = await window.__hergarFirebaseGet('matches/' + code); if (z && z.ok && z.val) { z.val.relevo = { ts, devuelto: true }; await window.__hergarFirebaseSet('matches/' + code, z.val); } } catch (e) {}
+                dlgCerrar(); alert('El delegado acaba de pulsar Final. Usa «📥 Partido del delegado» para cargarlo.'); return;
+            }
+            est('⏳ Cargando lo apuntado…');
+            await rlvEspera(30);
+            const ok = rlvCargar(code, d, st, prueba, ts);
+            if (!ok) {
+                try { const z = await window.__hergarFirebaseGet('matches/' + code); if (z && z.ok && z.val) { z.val.relevo = { ts, devuelto: true }; await window.__hergarFirebaseSet('matches/' + code, z.val); } } catch (e) {}
+                dlgCerrar(); alert('Algo ha fallado al cargar lo del delegado. No se ha cambiado nada en tu app y el delegado puede seguir apuntando.');
+                return;
+            }
+            dlgCerrar();
+            alert(`🔁 Relevo tomado en el ${Math.floor(getElapsedSeconds() / 60)}': HERGAR ${goalsLocal} - ${goalsRival}.\n\n${matchRunning ? 'El reloj sigue corriendo: apunta como siempre.' : (partNumber === 2 && getElapsedSeconds() <= 2100 ? 'Estáis en el descanso: pulsa «▶ 2º TIEMPO» cuando empiece la 2ª parte.' : 'El reloj está parado: pulsa ▶ REANUDAR cuando se reanude el juego.')}${ack ? '' : '\n\n⚠️ El móvil del delegado no ha contestado (¿sin cobertura o con la página cerrada?). En cuanto vuelva a tener cobertura se bloqueará solo.'}${prueba ? '\n\n🧪 Es la prueba: no se guarda en la temporada ni sale en el visor.' : ''}`);
+        } finally {
+            rlvTomando = false; rlvPend = null;
+            try { rlvVigilar(); } catch (e) {}
+        }
+    };
+
+    // Rehace lo del delegado en la pantalla de partido y deja el reloj en su punto (como «📥 Partido del delegado», pero sin parar)
+    function rlvCargar(code, d, st, prueba, ts) {
+        const conv = rlvArr(d.convocados);
+        if (conv.some(p => !playersData[p.id])) return false;
+        const once = rlvArr(st.onceInicial).map(Number);
+        if (once.length !== 11 || once.some(id => !playersData[id])) return false;
+        const ahora = rlvReloj(st);
+        const corre = !!st.desde;
+        const st2 = Object.assign({}, st, { acum: ahora });
+        const backup = ltBackup();
+        if (compartirEnVivo) desactivarCompartirPartido();
+        const ids = new Set(conv.map(p => Number(p.id)));
+        Object.values(playersData).forEach(p => { if (p) p.convocado = ids.has(Number(p.id)); });
+        onFieldIds = once.slice();
+        benchIds = [...ids].filter(id => !once.includes(id)).sort((a, b) => (playersData[a].dorsal || 99) - (playersData[b].dorsal || 99));
+        expulsadosIds = [];
+        const sel = document.getElementById('formationSelector');
+        const fIni = st.formInicial || d.formacion;
+        if (sel && fIni && [...sel.options].some(o => o.value === fIni)) sel.value = fIni;
+        formacionLineaPrevia = sel ? sel.value : fIni;
+        const rivIn = document.getElementById('rivalNameInput'); if (rivIn && d.rival) rivIn.value = String(d.rival).slice(0, 12);
+        let ok = false;
+        reproduciendoPrevio = true;
+        try { dlgReproducir(st2); ok = true; }
+        catch (e) { console.error('Relevo:', e); try { ltRestaurar(backup); } catch (e2) { console.error(e2); } }
+        finally { reproduciendoPrevio = false; }
+        if (!ok) return false;
+        if (!prueba) { try { const c2 = dlgLeer(DLG_KEY); if (c2 && c2.code === code) { c2.cargado = true; localStorage.setItem(DLG_KEY, JSON.stringify(c2)); } } catch (e) {} } // v272: la app vuelve a mandar en el visor
+        localStorage.setItem(DLG_PEND_KEY, JSON.stringify({ code, fecha: st.fecha || null, prueba: !!prueba, st: dlgCompactar(st2, d, conv), relevo: { t: ahora, parte: Number(st.parte) === 2 ? 2 : 1, ts }, adoptado: !prueba }));
+        if (!prueba) { matchShareCode = code; localStorage.setItem('hergar_F11_matchShareCode', code); } // se publica en el código del delegado: el visor no cambia de partido
+        // v189: la convocatoria de la previa queda como la dejó el delegado
+        const cc = st.convCambios || {};
+        if (!prueba && (rlvArr(cc.mas).length || rlvArr(cc.menos).length)) {
+            try {
+                const lg = getLiga();
+                if (lg.proximoPublicado) {
+                    lg.proximoPublicado.convocados = conv.map(p => { const pd = playersData[p.id]; const o = { id: p.id, name: pd.name, dorsal: pd.dorsal }; if (pd.invitado) o.sube = pd.equipoOrigen || 'Otro equipo'; return o; });
+                    lg.proximoPublicado.convocadosTs = Date.now();
+                    localStorage.setItem(LIGA_STORAGE_KEY, JSON.stringify(lg));
+                }
+            } catch (e) { console.error('Convocatoria del delegado:', e); }
+        }
+        try { ocultarProximoPartido(true); } catch (e) {}
+        document.getElementById('scoreLocal').innerText = goalsLocal;
+        document.getElementById('scoreRival').innerText = goalsRival;
+        const sb = document.getElementById('startPauseBtn'), hb = document.getElementById('halfTimeBtn');
+        if (corre) {
+            startTimer(); // sigue desde «ahora»; ya está empezado, así que no toca la alineación inicial y publica en el código del delegado
+        } else {
+            if (sb) { sb.innerText = '▶ REANUDAR'; sb.style.background = '#f5a623'; }
+            if (partNumber === 2 && ahora <= 2100 && hb) { hb.innerText = '▶ 2º TIEMPO'; hb.style.background = '#2ecc71'; hb.style.color = '#0b0f12'; hb.classList.remove('btn-half'); } // en el descanso
+            updateTimerDisplay();
+            if (!prueba) { compartirEnVivo = true; }
+            saveState();
+        }
+        try { actualizarUIPrevia(); } catch (e) {}
+        renderPlayers();
+        try { actualizarLiveStats(); } catch (e) {}
+        try { rlvPintar(); } catch (e) {}
+        return true;
+    }
 
     // ── v190 · REVISAR LOS APUNTES DEL DELEGADO DE UN PARTIDO YA GUARDADO ─────────────────────
     // Se corrige la lista de sucesos (minuto de los cambios, cambios o acciones que faltaban, algo mal apuntado) y la app
@@ -16301,7 +16569,10 @@ Responde SOLO con este JSON exacto (sin markdown, sin texto fuera del JSON). En 
         try { const mm = codificarMinutoV145(); if (mm) partido.minutos = mm; } catch (e) { console.error('Minuto a minuto:', e); } // v145
         try { const fu = fuegoAccionesV292(); if (fu) partido.fuego = fu; } catch (e) { console.error('On fire:', e); } // v292
         if (!sim) { try { const pz = posParaPartido(); if (pz) partido.posesion = pz; } catch (e) { console.error('Posesión:', e); } } // v246
-        if (!sim) { try { const dp = dlgPendiente(); if (dp && dp.st && dp.code) { partido.dlg = dp.st; partido.dlgCode = dp.code; if (!dp.st.fjfc) partido.sinApuntar = ['fj', 'fc']; } } catch (e) {} } // v190: los apuntes del delegado se quedan con el partido (para revisarlos después)
+        if (!sim) { try { const dp = dlgPendiente(); if (dp && dp.st && dp.code && dp.relevo) { // v295 · relevo: los apuntes del partido entero (delegado + tú) salen de la cronología, como al revisar el partido de la pantalla
+            partido.relevo = { min: Math.floor((Number(dp.relevo.t) || 0) / 60), parte: dp.relevo.parte || 1 }; partido.dlgCode = dp.code;
+            try { const D = rvDesdeCronologia({ substitutionTimeline, accumulatedSeconds: getElapsedSeconds(), minutoV145, actaDescanso }, partido); delete D.fuente; D.fjfc = true; partido.dlg = D; } catch (e) { console.error('Relevo · apuntes:', e); }
+        } else if (dp && dp.st && dp.code) { partido.dlg = dp.st; partido.dlgCode = dp.code; if (!dp.st.fjfc) partido.sinApuntar = ['fj', 'fc']; } } catch (e) {} } // v190: los apuntes del delegado se quedan con el partido (para revisarlos después)
         t.partidos.push(partido);
         registrarConvocatorias(t, convocadosPartido, titularesIniciales); // v68: convocados, jueguen o no
         try { volcarImpactoTodos(); } catch (e) {} // v94: lo último que hizo cada uno, a su línea
