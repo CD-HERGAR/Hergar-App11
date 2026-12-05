@@ -25721,15 +25721,7 @@ Responde SOLO con este JSON, sin markdown ni texto fuera: {"partidos":[{"jornada
             const nom = Object.fromEntries(PESTANAS);
             h += `<div class="vis-tit" style="font-size:12.5px; margin-top:4px;">Dónde pasan el tiempo</div>` + Object.keys(TT).sort((a, b) => TT[b] - TT[a]).map(k => filaBarra(esc(nom[k] || k) + ` <small style="color:#64748b;">${Math.round(TT[k] / tTot * 100)} %</small>`, Math.round(TT[k]), tTot, k === 'partido' ? '#e11d48' : k === 'mihijo' ? '#f5a623' : k === 'temporada' ? '#60a5fa' : k === 'liga' ? '#2ed573' : '#94a3b8')).join('');
         }
-        // v283 · dentro de las pestañas: apartados (subpestañas) y lo que se abre encima (visor v337)
-        const TS = {}; let sTot = 0; reg.forEach(x => Object.entries(x.r.ts || {}).forEach(([k, m]) => { TS[k] = (TS[k] || 0) + (Number(m) || 0); sTot += Number(m) || 0; }));
-        if (sTot) {
-            const EXTRA = { ficha: 'Ficha de un niño', alineacion: 'Alineación del partido', fichaEquipo: 'Ficha de un equipo', video: 'Vídeo de un gol', resumen: 'Resumen tipo tele' };
-            const L = Object.keys(TS).sort((a, b) => TS[b] - TS[a]), top = L.slice(0, vTsTodo ? L.length : 8);
-            h += `<div class="vis-tit" style="font-size:12.5px; margin-top:4px;">Dentro de las pestañas <small>· apartados y lo que se abre encima</small></div>`
-                + top.map(k => filaBarra(esc(EXTRA[k] || SECCIONES[k] || k) + ` <small style="color:#64748b;">${Math.round(TS[k] / sTot * 100)} %</small>`, Math.round(TS[k]), TS[L[0]], '#a78bfa')).join('')
-                + (L.length > 8 ? `<button type="button" class="vis-chip" onclick="visTsTodo()">${vTsTodo ? 'Ver menos' : 'Ver los ' + L.length}</button>` : '');
-        }
+        // v296 · los apartados ya no van aquí (con minutos se escapaban los vistazos cortos): ahora están en «Qué se mira», por pestañas
         return h + `<div class="vis-nota">Cuenta un minuto por cada minuto con el visor en pantalla (si bloquean el móvil o cambian de app, para). Una visita nueva empieza al abrir el visor o al volver tras más de media hora fuera. ${pl(reg.length, 'móvil-día', 'móviles-día')} con dato.</div></div>`;
     }
     function bloqueEmbudo(U) {
@@ -25914,34 +25906,51 @@ Responde SOLO con este JSON, sin markdown ni texto fuera: {"partidos":[{"jornada
                 <div class="vis-nota">Se sabe cuántos tienen «Mi hijo» elegido, nunca qué niño.</div>
             </div>`;
     }
-    function bloqueQueSeMira(U) {
-        const D = U.md.length;
-        const cuenta = (tipo, k) => U.md.filter(r => r[tipo] && r[tipo][k]).length;
-        const pest = PESTANAS.map(([k, t]) => ({ t, n: cuenta('p', k) }));
-        const secs = Object.keys(SECCIONES).map(k => ({ k, t: SECCIONES[k], n: cuenta('s', k) })).sort((a, b) => b.n - a.n);
-        const con = secs.filter(s => s.n > 0);
-        const lista = (vTodas ? secs : con.slice(0, 6)).map((s, i) => `<div class="vis-fila"><span><b style="color:#94a3b8; display:inline-block; min-width:20px; text-align:left;">${i + 1}</b>${esc(s.t)}</span><b>${s.n}</b></div>`).join('');
+    // v296 · 🔎 QUÉ SE MIRA, en árbol: cada pestaña con sus apartados debajo y aparte lo que se abre encima.
+    //   Cuenta móviles que lo abrieron (una vez por móvil y día), así entran también los vistazos cortos. Con los chips Hoy / Ayer / 30 días.
+    const ENCIMA296 = { ficha: 'Ficha de un niño', fichaPartido: 'Ficha de un niño en un partido', alineacion: 'Alineación del partido', fichaEquipo: 'Ficha de un equipo',
+        idaVuelta: 'Ida y vuelta contra un rival', video: 'Vídeo de un gol', resumen: 'Resumen tipo tele', informe: 'Informe IA (desplegado)', acta: 'Acta PDF',
+        tv: 'Modo TV', premios: 'Premios', poster: 'Póster de la vuelta', semana: 'La semana del Hergar', ayuda: '¿Cómo se calcula?' };
+    const PEST296 = [['partido', '⚽ Partido', '#e11d48'], ['mihijo', '⭐ Mi hijo', '#f5a623'], ['temporada', '🏆 Temporada', '#60a5fa'], ['liga', '📋 Liga', '#2ed573'], ['envivo', '📡 En vivo', '#94a3b8']];
+    function pest296De(k) { return k.indexOf('subLiga') === 0 ? 'liga' : k.indexOf('sub') === 0 ? 'temporada' : null; }
+    function bloqueQueSeMira(U, dias, hoy) {
+        const dia = viaDia(hoy), regs = dia ? Object.values((dias && dias[dia]) || {}).filter(r => r && typeof r === 'object') : U.md;
+        const D = regs.length;
+        const cuenta = (tipo, k) => regs.filter(r => r[tipo] && r[tipo][k]).length;
+        const nomSub = (k) => (SECCIONES[k] || k.replace(/^sub/, '')).replace(/^Liga · /, '');
+        // apartados con dato (y, con «Ver todos», también los que nadie ha abierto)
+        const vistos = new Set(); regs.forEach(r => Object.keys(r.s || {}).forEach(k => vistos.add(k)));
+        const subs = {}; Object.keys(SECCIONES).concat([...vistos]).forEach(k => { const pe = pest296De(k); if (!pe || k === 'subSinergias') return; (subs[pe] = subs[pe] || new Set()).add(k); });
+        const fila = (txt, n, max, color, nivel) => nivel ? `<div style="display:flex; flex-direction:column; gap:4px; margin-left:16px; padding-left:10px; border-left:2px solid rgba(255,255,255,0.08);"><div class="vis-fila" style="font-size:12.5px;"><span>${txt}</span><b>${n}</b></div><div class="vis-barra" style="height:6px;"><i style="width:${max ? Math.round(n / max * 100) : 0}%; background:${color}; opacity:.7;"></i></div></div>` : filaBarra(txt, n, max, color);
+        let h = `<div style="font-family:'Montserrat',sans-serif; font-weight:900; font-size:13px; letter-spacing:1.5px; color:#94a3b8; padding:6px 2px 0;">🔎 QUÉ SE MIRA</div>
+            <div class="vis-card"><div class="vis-tit">Pestañas y apartados <small>· móviles que lo abrieron ${viaTexto(hoy)}</small></div>` + viaChips(hoy);
+        if (!D) return h + `<div class="vis-nota" style="font-size:12.5px; color:#cbd5e1;">${dia ? 'Ese día no entró nadie.' : 'Aún no hay datos.'}</div></div>` + bloqueQueSeMira30(U);
+        PEST296.forEach(([k, t, col]) => {
+            const n = cuenta('p', k), L = [...(subs[k] || [])].map(s => ({ k: s, n: cuenta('s', s) })).sort((a, b) => b.n - a.n);
+            const Lv = vTodas ? L : L.filter(x => x.n > 0);
+            if (!n && !Lv.length) return;
+            h += `<div style="display:flex; flex-direction:column; gap:7px; margin-top:4px;">` + fila(esc(t) + ` <small style="color:#64748b;">${D ? Math.round(n / D * 100) : 0} %</small>`, n, D, col, 0)
+                + Lv.map(x => fila(esc(nomSub(x.k)), x.n, D, col, 1)).join('')
+                + (k === 'temporada' && n && !L.some(x => x.n) ? `<div class="vis-nota" style="margin-left:16px;">Solo la portada, sin abrir ningún apartado.</div>` : '') + `</div>`;
+        });
+        const enc = Object.keys(ENCIMA296).map(k => ({ k, n: cuenta('s', k) })).filter(x => vTodas || x.n > 0).sort((a, b) => b.n - a.n);
+        if (enc.length) h += `<div class="vis-tit" style="font-size:12.5px; margin-top:10px;">🪟 Lo que se abre encima</div>` + enc.map(x => fila(esc(ENCIMA296[x.k]), x.n, D, '#a78bfa', 0)).join('');
+        h += `<button type="button" class="vis-btn" onclick="visTodas()">${vTodas ? 'Ver solo lo que se ha abierto' : 'Ver también lo que nadie ha abierto'}</button>`;
+        return h + `<div class="vis-nota">${pl(D, 'móvil', 'móviles')} ${dia ? viaTexto(hoy) : '-día en 30 días'}. Cada cosa cuenta una vez por móvil y día, aunque se abra varias veces; vale también un vistazo de unos segundos. El % de cada pestaña es sobre todos los móviles.</div></div>` + bloqueQueSeMira30(U);
+    }
+    // lo de 30 días que sigue igual: lo que casi nadie abre y las fichas de los niños
+    function bloqueQueSeMira30(U) {
+        const cuenta = (tipo, k) => U.md.filter(r => r[tipo] && r[tipo][k]).length, D = U.md.length;
+        const secs = Object.keys(SECCIONES).filter(k => k !== 'subSinergias').map(k => ({ k, t: SECCIONES[k], n: cuenta('s', k) }));
         const poco = D >= 20 ? secs.filter(s => s.k.indexOf('sub') === 0).slice().sort((a, b) => a.n - b.n).slice(0, 5) : [];
-        const fichas = cuenta('s', 'ficha'), /* v257: + de qué niño (bloqueFichasNinos) */ fd = cuenta('s', 'ficha_datos'), fe = cuenta('s', 'ficha_estilo'), fv = cuenta('s', 'ficha_evo');
-        return `<div style="font-family:'Montserrat',sans-serif; font-weight:900; font-size:13px; letter-spacing:1.5px; color:#94a3b8; padding:6px 2px 0;">🔎 QUÉ SE MIRA · ÚLTIMOS 30 DÍAS</div>
-            <div class="vis-card">
-                <div class="vis-tit">Las 5 pestañas <small>· de cada 100 visitas</small></div>
-                ${pest.map(p => filaBarra(esc(p.t), D ? Math.round(p.n / D * 100) : 0, 100, '#e11d48')).join('')}
-                <div class="vis-nota">Una visita = un móvil en un día (${D} en total). «Mi hijo» solo la tiene quien ha elegido niño.</div>
-            </div>
-            <div class="vis-card">
-                <div class="vis-tit" style="color:#2ed573;">${vTodas ? 'Todos los apartados' : 'Lo más visto por dentro'}</div>
-                ${lista || '<div class="vis-nota">Aún no hay datos de apartados.</div>'}
-                ${con.length > 6 || vTodas ? `<button type="button" class="vis-btn" onclick="visTodas()">${vTodas ? 'Ver solo los 6 primeros' : `Ver los ${secs.length} apartados ›`}</button>` : ''}
-                <div class="vis-nota">Veces = móviles que lo abrieron, contando una por móvil y día.</div>
-            </div>
-            ${poco.length ? `<div class="vis-card">
-                <div class="vis-tit" style="color:#f5a623;">Casi nadie lo abre</div>
+        const fichas = cuenta('s', 'ficha'), fd = cuenta('s', 'ficha_datos'), fe = cuenta('s', 'ficha_estilo'), fv = cuenta('s', 'ficha_evo');
+        return `${poco.length ? `<div class="vis-card">
+                <div class="vis-tit" style="color:#f5a623;">Casi nadie lo abre <small>· 30 días</small></div>
                 ${poco.map(s => `<div class="vis-fila"><span>${esc(s.t)}</span><b>${s.n}</b></div>`).join('')}
                 <div class="vis-nota">Sirve para decidir qué subir de sitio, qué explicar mejor o qué esconder.</div>
             </div>` : ''}
             <div class="vis-card">
-                <div class="vis-tit">Fichas de los niños</div>
+                <div class="vis-tit">Fichas de los niños <small>· 30 días</small></div>
                 <div class="vis-fila"><span>Móviles-día que abrieron alguna ficha</span><b>${fichas}</b></div>
                 <div class="vis-fila"><span>Pestaña Datos</span><b>${fd}</b></div>
                 <div class="vis-fila"><span>Pestaña Estilo</span><b>${fe}</b></div>
@@ -26020,7 +26029,7 @@ Responde SOLO con este JSON, sin markdown ni texto fuera: {"partidos":[{"jornada
             return;
         }
         const fp = partidosFechas(), U = ultimos30(dias, hoy);
-        html += bloqueResumen(dias, hoy) + bloqueGrafico(dias, hoy, fp) + bloqueHoras(dias, hoy, fp) + bloqueRecords(dias, hoy, fp) + bloqueNuevos(dias, hoy) + bloqueTipos(U, dias, hoy, fp) + bloqueLlegan(U, dias, hoy) + bloqueTiempo(U, dias, hoy, fp) + bloqueEmbudo(U) + bloqueModo(U, dias, hoy) + bloqueMiHijo(U, dias, hoy) + bloqueQuien(dias, hoy, fp) + bloqueQueSeMira(U) + bloqueDirecto(dias) + bloqueMoviles(U); // v257
+        html += bloqueResumen(dias, hoy) + bloqueGrafico(dias, hoy, fp) + bloqueHoras(dias, hoy, fp) + bloqueRecords(dias, hoy, fp) + bloqueNuevos(dias, hoy) + bloqueTipos(U, dias, hoy, fp) + bloqueLlegan(U, dias, hoy) + bloqueTiempo(U, dias, hoy, fp) + bloqueEmbudo(U) + bloqueModo(U, dias, hoy) + bloqueMiHijo(U, dias, hoy) + bloqueQuien(dias, hoy, fp) + bloqueQueSeMira(U, dias, hoy) + bloqueDirecto(dias) + bloqueMoviles(U); // v257
         html += `<div style="border:1px dashed rgba(255,255,255,0.2); border-radius:14px; padding:12px 14px; font-size:12px; line-height:1.5; color:#cbd5e1;">Cuenta móviles, no personas: quien entra con el móvil y con la tableta cuenta dos veces, y si alguien borra los datos del navegador cuenta como nuevo. No se guarda ningún nombre de quien entra; desde la v268 del visor sí qué niño tiene en «Mi hijo» y de qué niños abre la ficha (solo lo ves tú).</div>` + noContarHTML();
         cont.innerHTML = html;
     }
