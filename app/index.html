@@ -1730,7 +1730,7 @@
             <div id="statsTable"></div>
         </div>
     </div>
-    <footer>HERGAR F11 · Reglamento 70 Minutos<br><span style="font-size:9px;opacity:0.6;">© Javi García Blanco · CC BY-NC-SA 4.0 · Hergar Fut11 v300</span></footer>
+    <footer>HERGAR F11 · Reglamento 70 Minutos<br><span style="font-size:9px;opacity:0.6;">© Javi García Blanco · CC BY-NC-SA 4.0 · Hergar Fut11 v301</span></footer>
 </div>
 
 <!-- MODAL DE TEMPORADA CON COMPARATIVA -->
@@ -26714,7 +26714,6 @@ window.corregirPartido = function (que, i) {
                     <div class="p300-lab">DATOS DEL PARTIDO</div>
                     <div class="p300-datos" id="p300Datos"></div>`;
                 $('p300Datos').appendChild(el);
-                cont.dataset.p300i = i;
                 return;
             }
             // Lista
@@ -26734,7 +26733,7 @@ window.corregirPartido = function (que, i) {
     };
     const pc = $('partidosContainer');
     if (pc) pc.addEventListener('click', (ev) => {
-        const f = ev.target.closest('[data-p300i]');
+        const f = ev.target.closest('.p300-fila[data-p300i]');
         if (f && !f.closest('.p300-datos')) { detalle = parseInt(f.dataset.p300i, 10); window.renderPartidos(); const m = $('temporadaModal'); if (m) m.scrollTop = 0; window.scrollTo(0, 0); return; }
         const b = ev.target.closest('[data-p300]'); if (!b) return;
         const a = b.dataset.p300, i = detalle;
