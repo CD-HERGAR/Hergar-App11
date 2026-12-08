@@ -1730,7 +1730,7 @@
             <div id="statsTable"></div>
         </div>
     </div>
-    <footer>HERGAR F11 · Reglamento 70 Minutos<br><span style="font-size:9px;opacity:0.6;">© Javi García Blanco · CC BY-NC-SA 4.0 · Hergar Fut11 v263</span></footer>
+    <footer>HERGAR F11 · Reglamento 70 Minutos<br><span style="font-size:9px;opacity:0.6;">© Javi García Blanco · CC BY-NC-SA 4.0 · Hergar Fut11 v298</span></footer>
 </div>
 
 <!-- MODAL DE TEMPORADA CON COMPARATIVA -->
@@ -26189,6 +26189,386 @@ window.corregirPartido = function (que, i) {
     const sel = document.getElementById(m[1]);
     if (sel && sel.querySelector('option[value="' + i + '"]')) { sel.value = String(i); if (typeof window[m[2]] === 'function') window[m[2]](); }
 };
+</script>
+<!-- ── v298 · ORDEN EN LA APP (paso 4): «la cocina» — Partido por momentos (antes / durante / al final), «Cerrar el partido»
+     paso a paso, barra Partido · Partidos · Liga · Club y fuera las pantallas de análisis (están en el visor). Todo lo que
+     se apunta y se guarda sigue igual: los botones de siempre se mueven o se «pulsan» desde aquí, sin tocar su lógica. ── -->
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+    /* Marco: rojo del club, como el visor */
+    body { background-color: #0e0a0d; background-image: radial-gradient(ellipse at 10% 0%, rgba(180,20,56,.28), transparent 55%), radial-gradient(ellipse at 95% 100%, rgba(180,20,56,.18), transparent 55%); background-attachment: fixed; }
+    .app-container { background: linear-gradient(170deg, #1c1219, #14101a 45%, #111522); box-shadow: 0 25px 60px -15px rgba(0,0,0,.8), 0 0 0 1px rgba(255,92,122,.14); }
+    .match-header { background: linear-gradient(165deg, rgba(180,20,56,.20), rgba(20,12,16,.55) 65%); border-bottom-color: rgba(255,92,122,.35); }
+    .bc298 { font-family: 'Barlow Condensed', 'Montserrat', sans-serif; }
+
+    /* Barra de abajo: Partido · Partidos · Liga · Club */
+    .bottom-tabbar { background: rgba(14,8,11,.97); border-top: 1px solid rgba(255,92,122,.18); }
+    .bottom-tab { position: relative; color: #a8969c; font-family: 'Inter', sans-serif; font-size: 11px; font-weight: 600; gap: 3px; padding: 3px 2px; }
+    .bottom-tab .ic { display: flex; padding: 4px 16px; border-radius: 14px; transition: background .15s; }
+    .bottom-tab .ic svg { width: 22px; height: 22px; display: block; }
+    .bottom-tab.active { color: #fff; background: none; }
+    .bottom-tab.active .ic { background: rgba(180,20,56,.62); }
+    #tabEnVivoBtn { display: none !important; }
+    .bottom-tab .pend-badge { top: 0; right: calc(50% - 26px); background: #f5a623; }
+
+    /* Club (antes «Más») */
+    .mas-sheet { background: #1a1015; border-color: rgba(255,92,122,.2); padding: 8px; max-height: calc(100vh - 110px); overflow-y: auto; }
+    .mas-sheet .mas-grp { font-family: 'Inter', sans-serif; font-size: 10.5px !important; font-weight: 800; letter-spacing: 1.3px; color: #ff8aa0 !important; padding: 12px 10px 4px !important; }
+    .mas-sheet .mas-item { min-height: 46px; }
+    .mas-sheet .mas-hero { background: linear-gradient(135deg, #d61a46, #8f0f2c) !important; color: #fff !important; border-radius: 12px; margin-bottom: 2px; font-family: 'Barlow Condensed', 'Montserrat', sans-serif !important; font-size: 18px !important; font-weight: 800 !important; letter-spacing: .4px; min-height: 54px; }
+    #masComoSeCalculaBtn, #masGrpTareas { display: none !important; }
+
+    /* Fases de la pantalla Partido */
+    body.f298-antes .match-header .scoreboard-row { display: none; }
+    body.f298-antes #startPauseBtn, body.f298-antes #halfTimeBtn, body.f298-antes #vozBtn { display: none !important; }
+    body.f298-antes #previaRow > :not(#visorRepararBtn) { display: none !important; }
+    body.f298-antes #g298 { display: none; }
+    body.f298-antes .accion-panel:not(:has(#previaRow:not(.r298-vacia))) { display: none; }
+    body:not(.f298-antes) #c298Antes, body:not(.f298-antes) #c298AntesPie, body:not(.f298-antes) #lab298Form { display: none; }
+    #lab298Form { flex: 0 0 auto; align-self: center; font-family: 'Inter', sans-serif; font-size: 10.5px; font-weight: 800; letter-spacing: 1.2px; color: #ff8aa0; padding-right: 6px; }
+    #c298AntesPie { padding-top: 2px; }
+    body.f298-final .controls-grid { display: none; }
+    .r298-vacia { display: none !important; }
+
+    /* Tarjetas */
+    .c298 { position: relative; overflow: hidden; border-radius: 16px; background: linear-gradient(180deg, rgba(180,20,56,.18), rgba(255,255,255,.035) 75%); border: 1px solid rgba(255,92,122,.24); color: #f4eef0; font-family: 'Inter', sans-serif; }
+    .c298-k { font-size: 10.5px; font-weight: 800; letter-spacing: 1.3px; color: #ff8aa0; }
+    .c298-cab { display: flex; align-items: center; padding: 12px 14px 8px; }
+    .c298-tit { font-family: 'Barlow Condensed', 'Montserrat', sans-serif; font-size: 19px; font-weight: 700; letter-spacing: .3px; }
+    .c298-cab small { margin-left: auto; font-size: 12px; color: #c7b4ba; }
+    .c298-paso { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 10px 12px; box-sizing: border-box; background: none; border: none; border-top: 1px solid rgba(255,255,255,.06); color: inherit; text-align: left; font-family: inherit; cursor: pointer; }
+    .c298-paso.ahora { background: rgba(180,20,56,.14); }
+    .c298-num { width: 30px; height: 30px; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-family: 'Barlow Condensed', 'Montserrat', sans-serif; font-size: 17px; font-weight: 800; border: 2px solid rgba(255,255,255,.25); color: #bfaab1; box-sizing: border-box; }
+    .c298-num.ok { background: #2ed573; border-color: #2ed573; color: #08130c; }
+    .c298-num.ahora { background: #b41438; border-color: #b41438; color: #fff; box-shadow: 0 0 0 4px rgba(180,20,56,.3); }
+    .c298-num.salt { border-style: dashed; color: #8f7d83; }
+    .c298-txt { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+    .c298-txt b { font-size: 14.5px; font-weight: 700; }
+    .c298-txt span { font-size: 12px; color: #bfaab1; line-height: 1.35; }
+    .c298-opc { font-size: 9.5px; font-weight: 800; letter-spacing: .6px; color: #d6c5ca; background: rgba(255,255,255,.08); padding: 2px 6px; border-radius: 6px; margin-left: 6px; vertical-align: 1px; }
+    .c298-est { font-size: 11px; font-weight: 700; padding: 4px 8px; border-radius: 8px; flex-shrink: 0; }
+    .c298-est.ok { color: #9fe8bd; background: rgba(46,213,115,.12); }
+    .c298-est.falta { color: #ffd08a; background: rgba(245,166,35,.14); }
+    .c298-btn { min-height: 40px; padding: 0 14px; border-radius: 10px; border: none; background: #b41438; color: #fff; font-family: 'Inter', sans-serif; font-size: 12.5px; font-weight: 700; flex-shrink: 0; cursor: pointer; }
+    .c298-btn.sec { background: rgba(255,255,255,.08); color: #f4eef0; }
+    .c298-salta { min-height: 40px; padding: 0 6px; border: none; background: none; color: #bfaab1; font-family: 'Inter', sans-serif; font-size: 12px; font-weight: 600; flex-shrink: 0; cursor: pointer; }
+    .c298-dos { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+    .c298-dos button { flex: 1 1 30%; min-height: 44px; border-radius: 12px; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.03); color: #e6d8dc; font-family: 'Inter', sans-serif; font-size: 12px; font-weight: 600; cursor: pointer; padding: 0 6px; }
+    .c298-cta { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 56px; margin-top: 12px; border: none; border-radius: 16px; background: linear-gradient(180deg, #d61a46, #a3102f); color: #fff; box-shadow: 0 8px 24px rgba(180,20,56,.45); cursor: pointer; font-family: 'Barlow Condensed', 'Montserrat', sans-serif; font-size: 22px; font-weight: 800; letter-spacing: 1px; }
+    .c298-barra { margin-top: 8px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.08); overflow: hidden; }
+    .c298-barra i { display: block; height: 100%; background: linear-gradient(90deg, #2ed573, #b41438); transition: width .3s; }
+    .c298-pie { display: flex; justify-content: space-between; gap: 10px; padding: 10px 14px 12px; border-top: 1px solid rgba(255,255,255,.06); font-size: 12px; }
+    .c298-pie button { background: none; border: none; color: #ff8aa0; font-family: 'Inter', sans-serif; font-size: 12px; font-weight: 700; padding: 6px 0; cursor: pointer; }
+
+    /* Próximo partido */
+    .c298-prox { padding: 14px 16px; }
+    .c298-eqs { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; }
+    .c298-eq { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 110px; text-align: center; }
+    .c298-eq .nom { font-family: 'Barlow Condensed', 'Montserrat', sans-serif; font-size: 17px; font-weight: 700; line-height: 1.05; }
+    .c298-hora { display: flex; flex-direction: column; align-items: center; }
+    .c298-hora b { font-family: 'Barlow Condensed', 'Montserrat', sans-serif; font-size: 30px; font-weight: 800; line-height: 1; }
+    .c298-hora span { font-size: 12px; color: #c7b4ba; margin-top: 2px; }
+    .c298-lugar { text-align: center; margin-top: 10px; font-size: 12px; color: #d9c8cd; }
+    .c298-cambiar { background: none; border: none; color: #ff8aa0; font-size: 11.5px; font-weight: 700; cursor: pointer; padding: 4px 6px; font-family: 'Inter', sans-serif; }
+
+    /* Directo: botones por bloques */
+    #g298 { margin-top: 4px; }
+    .g298-lab { font-family: 'Inter', sans-serif; font-size: 10.5px; font-weight: 800; letter-spacing: 1.3px; color: #9fe8bd; margin: 8px 2px 5px; display: flex; align-items: center; }
+    .g298-lab.riv { color: #9dbcff; }
+    .g298-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+    .g298-row.cuatro { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .g298-row > button { width: 100%; min-height: 48px; margin: 0; }
+    #g298Mas { margin-top: 6px; }
+    #g298MasBtn { background: rgba(52,120,220,.12); color: #dbe7ff; border: 1px dashed rgba(110,160,255,.45); border-radius: 12px; font-weight: 800; font-size: 11px; font-family: 'Montserrat', sans-serif; }
+    #b298Min { flex: 0 0 auto; padding: 0 12px; background: rgba(255,255,255,.06); color: #e6d8dc; border: 1px solid rgba(255,255,255,.14); border-radius: 12px; font-weight: 800; font-size: 11px; }
+</style>
+<script>
+(function () {
+    'use strict';
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const llamar = (n, ...a) => { try { if (typeof window[n] === 'function') return window[n](...a); } catch (e) { console.error(n, e); } };
+    const pulsar = (id) => { const b = $(id); if (b) b.click(); };
+
+    // ───────── Barra de abajo: iconos dibujados y «Club» ─────────
+    const ICO = {
+        tabPartidoBtn: '<circle cx="12" cy="12" r="9"/><path d="M12 7l4 3-1.5 4.5h-5L8 10z"/>',
+        tabTemporadaBtn: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
+        tabLigaBtn: '<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8"/>',
+        tabMasBtn: '<path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/>'
+    };
+    Object.keys(ICO).forEach(id => {
+        const b = $(id); if (!b) return;
+        const ic = b.querySelector('.ic');
+        if (ic) ic.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[id]}</svg>`;
+    });
+    const tabMas = $('tabMasBtn');
+    if (tabMas && tabMas.lastChild && tabMas.lastChild.nodeType === 3) tabMas.lastChild.textContent = 'Club';
+    else if (tabMas) { [...tabMas.childNodes].forEach(n => { if (n.nodeType === 3 && n.textContent.trim() === 'Más') n.textContent = 'Club'; }); }
+    // Los pendientes cuentan en Partidos (es donde se ven)
+    const badge = $('pendBadge'), tabPart = $('tabTemporadaBtn');
+    if (badge && tabPart) tabPart.appendChild(badge);
+
+    // ───────── Club: vista del visor arriba y bloques ─────────
+    const sheet = $('masSheet');
+    if (sheet) {
+        const grp = (id, txt) => { let g = $(id); if (!g) { g = document.createElement('div'); g.className = 'mas-grp'; g.id = id; } g.textContent = txt; return g; };
+        const visor = $('masVisorBtn');
+        if (visor) { visor.classList.add('mas-hero'); visor.removeAttribute('style'); visor.innerHTML = '<span class="ic">📊</span>VER LOS DATOS EN EL VISOR'; }
+        const conv = $('masConvBtn'); if (conv) conv.innerHTML = '<span class="ic">📋</span>Convocatoria y plantilla';
+        const alta = document.createElement('button'); alta.className = 'mas-item'; alta.id = 'masAlta298';
+        alta.innerHTML = '<span class="ic">➕</span>Dar de alta a un niño';
+        alta.onclick = () => { llamar('cerrarMasSheet'); llamar('abrirAjustes', 'newPlayerName'); };
+        const nuevo = $('masNuevoBtn'); if (nuevo) nuevo.innerHTML = '<span class="ic">🔄</span>Empezar un partido nuevo';
+        const pend = $('masPendBtn'); if (pend) pend.removeAttribute('style');
+        const orden = [visor,
+            grp('masGrpPartido', 'PARTIDO'), pend, nuevo,
+            grp('masGrpPlantilla298', 'PLANTILLA'), conv, alta,
+            grp('masGrpVisor', 'VISOR Y FAMILIAS'), $('masCompartirEnlaceBtn'), $('masVisitasBtn'), $('masPremiosBtn')];
+        // Lo que otras versiones metieron en el menú y no está en la lista va al final de «Visor y familias»
+        const resto = [...sheet.children].filter(el => !orden.includes(el) && el.classList.contains('mas-item') && !['masComoSeCalculaBtn', 'masAjustesBtn', 'masContrasteBtn'].includes(el.id));
+        orden.push(...resto, grp('masGrpApp', 'LA APP'), $('masAjustesBtn'), $('masContrasteBtn'));
+        orden.forEach(el => { if (el) sheet.appendChild(el); });
+    }
+
+    // ───────── Fuera las pantallas de análisis (están en el visor) ─────────
+    try {
+        if (localStorage.getItem('hergar_verAnalisisApp') === '1') pulsar('masAnalisisBtn'); // se apagan sin preguntar
+        localStorage.setItem('hergar_verAnalisisApp', '0');
+    } catch (e) {}
+    const anal = $('masAnalisisBtn'); if (anal) anal.remove();
+    const mant = document.querySelector('#ajSecMant .aj-tx small'); if (mant) mant.textContent = 'Fotos en GitHub · espacio · vídeos sin usar';
+    document.querySelectorAll('.liga-tab').forEach(b => { if (/ligaPanel(Evolucion|Pronostico)/.test(b.getAttribute('onclick') || '')) b.style.display = 'none'; });
+
+    // ───────── Pendientes arriba en Partidos ─────────
+    const tTit = $('temporadaTitulo');
+    if (tTit && tTit.parentElement) {
+        tTit.parentElement.insertAdjacentHTML('afterend', '<button type="button" id="pend298" onclick="abrirPendientes()" style="display:none; width:100%; align-items:center; gap:12px; margin:0 0 12px; padding:12px 14px; border-radius:14px; background:rgba(245,166,35,.10); border:1px solid rgba(245,166,35,.35); color:#ffe2b0; text-align:left; cursor:pointer;"><span id="pend298n" class="bc298" style="width:30px; height:30px; border-radius:50%; background:#f5a623; color:#1a1206; display:flex; align-items:center; justify-content:center; font-size:17px; font-weight:800; flex-shrink:0;"></span><span style="display:flex; flex-direction:column; gap:2px; flex:1;"><b style="font-size:14px;">Pendientes</b><span style="font-size:12px; color:#e8cfa5;">Vídeos, informes, copias y lo que se saltó al cerrar un partido</span></span><span style="font-size:20px; color:#ffd08a;">›</span></button>');
+    }
+    if (tTit) tTit.textContent = '📅 PARTIDOS DE LA TEMPORADA';
+
+    // ───────── Directo: botones por bloques (se mueven los de siempre, con su lógica) ─────────
+    const panel = document.querySelector('.accion-panel');
+    if (panel && $('undoBtn')) {
+        const viejas = [...panel.querySelectorAll(':scope > .controls-row')].filter(r => r.id !== 'previaRow');
+        const g = document.createElement('div'); g.id = 'g298';
+        g.innerHTML = '<div class="g298-lab">NOSOTROS · SIN NIÑO</div><div class="g298-row" id="g298Nos"></div>' +
+            '<div class="g298-lab riv">RIVAL</div><div class="g298-row" id="g298Riv"></div>' +
+            '<div class="g298-row" id="g298Mas" style="display:none;"></div>';
+        const filaFinal = $('undoBtn').parentElement;
+        panel.insertBefore(g, filaFinal);
+        const mover = (dest, ids) => ids.forEach(id => { const b = $(id); if (b) $(dest).appendChild(b); });
+        mover('g298Nos', ['cornerFavorBtn', 'faltaFavorBtn', 'golPropiaRivalBtn']);
+        mover('g298Riv', ['tiroRivalPuertaBtn', 'tiroRivalFueraBtn', 'golRivalBtn', 'cornerContraBtn', 'faltaContraBtn']);
+        const masBtn = document.createElement('button'); masBtn.type = 'button'; masBtn.id = 'g298MasBtn'; masBtn.textContent = 'MÁS ▾';
+        masBtn.onclick = () => { const m = $('g298Mas'), ab = m.style.display === 'none'; m.style.display = ab ? 'grid' : 'none'; masBtn.textContent = ab ? 'MENOS ▴' : 'MÁS ▾'; };
+        $('g298Riv').appendChild(masBtn);
+        mover('g298Mas', ['fueraJuegoRivalBtn', 'penaltiRivalBtn', 'paloRivalBtn', 'amarillaRivalBtn', 'rojaRivalBtn']);
+        const gp = $('golPropiaRivalBtn'); if (gp) { gp.style.flex = ''; const t = [...gp.childNodes].find(n => n.nodeType === 3 && /PROPIA/.test(n.textContent)); if (t) t.textContent = 'EN PROPIA RIV'; }
+        viejas.forEach(r => { if (r !== filaFinal && !r.querySelector('button')) r.classList.add('r298-vacia'); });
+        // Minutos y rotación (lo de «En vivo» que sirve en el campo)
+        const mins = document.createElement('button'); mins.type = 'button'; mins.id = 'b298Min'; mins.textContent = '⏱ MINUTOS';
+        mins.onclick = () => pulsar('liveStatsBtn');
+        filaFinal.insertBefore(mins, $('endMatchBtn'));
+    }
+
+    // ───────── Al acabar: banner y panel ─────────
+    const bIa = document.querySelector('#bannerFinalizado #bannerIaBtn'); if (bIa) bIa.style.display = 'none';
+    const bCl = $('bannerCloseBtn'); if (bCl) bCl.textContent = 'CERRAR EL PARTIDO ›';
+    const post = $('postMatchPanel');
+    if (post) {
+        const h3 = post.querySelector('h3'); if (h3) h3.textContent = '📊 DATOS DEL PARTIDO';
+        post.querySelectorAll('button').forEach(b => {
+            if (['addToSeasonBtn', 'exportPdfBtn', 'whatsappBtn', 'exportCsvBtn'].includes(b.id) || /bannerIaBtn/.test(b.getAttribute('onclick') || '')) b.style.display = 'none';
+        });
+        post.insertAdjacentHTML('afterbegin', '<div id="c298Cierre" class="c298" style="margin:0 0 16px;"></div>');
+    }
+
+    // ───────── Antes del partido: tarjeta del próximo partido y «Preparar el partido» ─────────
+    const cab = document.querySelector('.match-header');
+    if (cab) cab.insertAdjacentHTML('afterbegin', '<div id="c298Antes"></div>');
+    const grid = document.querySelector('.match-header .controls-grid');
+    if (grid) grid.insertAdjacentHTML('afterend', '<div id="c298AntesPie"></div>');
+    const selF = $('formationSelector');
+    if (selF) selF.insertAdjacentHTML('beforebegin', '<span id="lab298Form">FORMACIÓN DE LA PIZARRA</span>');
+
+    function proximo() {
+        const r = { rival: (($('rivalNameInput') || {}).value || '').trim() };
+        try {
+            const liga = getLiga(), h = ligaHergarId(liga);
+            const norm = (s) => String(s || '').toUpperCase().replace(/\s+/g, ' ').trim();
+            const abrev = (eq) => (eq.abrev || abreviarNombreEquipoLiga(eq.nombre)).slice(0, 12);
+            r.hergar = liga.equipos.find(e => e.esHergar || e.id === h);
+            const pend = ligaPendientesHergar(liga).sort((a, b) => ligaNumJornadaGlobal(liga, a) - ligaNumJornadaGlobal(liga, b));
+            const rivalDe = (p) => liga.equipos.find(e => e.id === (p.local === h ? p.visitante : p.local));
+            let p = pend.find(x => { const e = rivalDe(x); return e && norm(abrev(e)) === norm(r.rival); });
+            if (!p && (!r.rival || norm(r.rival) === 'RIVAL')) {
+                const pub = liga.proximoPublicado;
+                p = (pub && pend.find(x => x.id === pub.id)) || pend[0];
+            }
+            if (p) {
+                r.p = p; r.eq = rivalDe(p); r.casa = p.local === h; r.jornada = ligaNumJornadaGlobal(liga, p);
+                r.hora = p.hora || '';
+                const iso = fechaLigaAISO(p.fechaPartido || p.fecha);
+                if (iso) { const d = new Date(iso + 'T12:00:00'); if (!isNaN(d)) r.fecha = d.toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' }).replace(/\./g, ''); }
+                try { const c = campoPartidoLiga(liga, p); if (c && c.nombre) r.campo = c.nombre; } catch (e) {}
+                if (!r.rival || norm(r.rival) === 'RIVAL') r.rival = r.eq ? (r.eq.nombre || abrev(r.eq)) : r.rival;
+                else if (r.eq) r.rival = r.eq.nombre || r.rival;
+            }
+        } catch (e) {}
+        return r;
+    }
+    function escudo(eq, txt) {
+        try { if (eq) return escudoEquipoHTML(eq, 52); } catch (e) {}
+        return `<span class="bc298" style="width:52px; height:52px; border-radius:50%; background:#2a1a20; border:2px solid rgba(255,255,255,.25); display:flex; align-items:center; justify-content:center; font-weight:800;">${esc(txt)}</span>`;
+    }
+    function paso(n, ok, tit, sub, fn, extra) {
+        return `<button type="button" class="c298-paso" data-fn="${fn}"><span class="c298-num ${ok ? 'ok' : ''}" style="${ok ? '' : 'border-color:#ff5c7a; color:#ff8aa0;'}">${ok ? '✓' : n}</span>` +
+            `<span class="c298-txt"><b>${tit}</b><span>${sub}</span></span>${extra || ''}<span class="c298-est ${ok ? 'ok' : 'falta'}">${ok ? 'Hecho' : 'Falta'}</span></button>`;
+    }
+    const ACC = {
+        conv: () => pulsar('configPlantillaBtn'),
+        pizarra: () => { const f = document.querySelector('.soccer-field'); if (f) f.scrollIntoView({ behavior: 'smooth', block: 'center' }); },
+        publicar: () => { if (compartirEnVivo) pulsar('avisarAlineacionBtn'); else pulsar('publicarAlineacionBtn'); },
+        liga: () => pulsar('tabLigaBtn'),
+        delegado: () => llamar('pasarAlDelegado'),
+        tarde: () => llamar('ltAbrir'),
+        cargarDlg: () => llamar('cargarPartidoDelegado'),
+        empezar: () => pulsar('startPauseBtn'),
+        cambiarRival: (ev, b) => {
+            ev.stopPropagation();
+            pulsar('rivalPickBtn');
+            const l = $('rivalPickList');
+            if (l && b) { const r = b.getBoundingClientRect(); l.style.top = (r.bottom + 4) + 'px'; l.style.right = Math.max(8, window.innerWidth - r.right) + 'px'; }
+        }
+    };
+    let firmaAntes = '';
+    function pintarAntes() {
+        const cont = $('c298Antes'); if (!cont) return;
+        const x = proximo();
+        const conv = Object.values(playersData || {}).filter(p => p && p.convocado).length;
+        const enCampo = (onFieldIds || []).length;
+        const form = ($('formationSelector') || {}).value || '';
+        const pub = !!compartirEnVivo;
+        const avisado = pub && (($('avisarAlineacionBtn') || {}).innerText || '').includes('ENVIADO');
+        const firma = JSON.stringify([x.rival, x.fecha, x.hora, x.campo, x.casa, x.jornada, conv, enCampo, form, pub, avisado]);
+        if (firma === firmaAntes) return;
+        firmaAntes = firma;
+        const hecho = [conv >= 11, enCampo >= 11, pub].filter(Boolean).length;
+        const nos = `<div class="c298-eq">${escudo(x.hergar, 'CDH')}<span class="nom">HERGAR</span></div>`;
+        const ellos = `<div class="c298-eq">${escudo(x.eq, (x.rival || '?').slice(0, 3).toUpperCase())}<span class="nom">${esc((x.rival || 'Rival sin elegir').toUpperCase())}</span></div>`;
+        const lugar = [x.campo, x.casa == null ? '' : (x.casa ? 'Casa' : 'Fuera')].filter(Boolean).join(' · ');
+        cont.innerHTML = `
+            <section class="c298 c298-prox">
+                <div style="display:flex; align-items:center;"><span class="c298-k">PRÓXIMO PARTIDO${x.jornada ? ' · JORNADA ' + x.jornada : ''}</span><button type="button" class="c298-cambiar" data-fn="cambiarRival" style="margin-left:auto;">Cambiar rival ▾</button></div>
+                <div class="c298-eqs">${x.casa === false ? ellos : nos}
+                    <div class="c298-hora"><b>${esc(x.hora || 'VS')}</b><span>${esc(x.fecha || '')}</span></div>
+                    ${x.casa === false ? nos : ellos}</div>
+                ${lugar ? `<div class="c298-lugar">${esc(lugar)}</div>` : `<div class="c298-lugar"><button type="button" class="c298-cambiar" data-fn="liga">Poner fecha, hora y campo en la Liga ›</button></div>`}
+            </section>
+            <section class="c298" style="margin-top:12px;">
+                <div class="c298-cab"><span class="c298-tit">PREPARAR EL PARTIDO</span><small>${hecho} de 3 hechos</small></div>
+                ${paso(1, conv >= 11, 'Convocatoria', `${conv} convocados · publicarla y subir jugadores`, 'conv')}
+                ${paso(2, enCampo >= 11, 'Pizarra', `${esc(form ? '1-' + form : '')} · ${enCampo} de 11 en el campo`, 'pizarra')}
+                ${paso(3, pub, 'Publicar en el visor', pub ? (avisado ? 'Publicada y avisado · se actualiza sola' : 'Publicada · toca para avisar a las familias') : 'La alineación y el aviso a las familias', 'publicar')}
+            </section>`;
+        const pie = $('c298AntesPie');
+        if (pie) pie.innerHTML = `<div class="c298-dos">
+                <button type="button" data-fn="delegado">No voy · pasar al delegado</button>
+                <button type="button" data-fn="tarde">Llegué tarde</button>
+                <button type="button" data-fn="cargarDlg">Cargar del delegado</button>
+            </div>
+            <button type="button" class="c298-cta" data-fn="empezar"><svg width="18" height="18" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg>EMPEZAR PARTIDO</button>`;
+    }
+    ['c298Antes', 'c298AntesPie'].forEach(id => { if ($(id)) $(id).addEventListener('click', (ev) => {
+        const t = ev.target.closest('[data-fn]'); if (!t) return;
+        const f = ACC[t.dataset.fn]; if (f) f(ev, t);
+    }); });
+
+    // ───────── Cerrar el partido ─────────
+    const CLAVE = 'hergar_F11_cierre298';
+    function estado() {
+        const id = String(finalizadoEn || '');
+        let s = null; try { s = JSON.parse(localStorage.getItem(CLAVE) || 'null'); } catch (e) {}
+        if (!s || s.id !== id) s = { id, hechos: {}, saltados: {} };
+        return s;
+    }
+    const guardarEstado = (s) => { try { localStorage.setItem(CLAVE, JSON.stringify(s)); } catch (e) {} firmaCierre = ''; pintarCierre(); };
+    function pasosCierre(s) {
+        return [
+            { k: 'revisar', t: 'Revisar los datos', sub: 'Marcador, goles y cambios: los tienes debajo. Toca el marcador para corregirlo.', ok: !!(s.hechos.revisar || partidoYaTransferido), btn: 'Visto' },
+            { k: 'guardar', t: 'Guardar en la temporada', sub: 'Sale en el visor: resumen, ranking y récords', ok: !!partidoYaTransferido, btn: 'Guardar' },
+            { k: 'ia', opc: true, t: 'Informe IA', sub: 'Con el partido y la temporada al día', ok: !!analisisIACompleto, btn: 'Generar' },
+            { k: 'acta', opc: true, t: 'Acta PDF', sub: '3 páginas, con el once en la pizarra', ok: !!s.hechos.acta, btn: 'Descargar' },
+            { k: 'wa', opc: true, t: 'Compartir por WhatsApp', sub: 'Resumen del partido para el grupo', ok: !!s.hechos.wa, btn: 'Compartir' }
+        ];
+    }
+    let firmaCierre = '';
+    function pintarCierre() {
+        const cont = $('c298Cierre'); if (!cont) return;
+        const s = estado(), ps = pasosCierre(s);
+        const firma = JSON.stringify([s, ps.map(p => p.ok)]);
+        if (firma === firmaCierre) return;
+        firmaCierre = firma;
+        const ahora = ps.findIndex(p => !p.ok && !s.saltados[p.k]);
+        const listos = ps.filter(p => p.ok || s.saltados[p.k]).length;
+        const filas = ps.map((p, i) => {
+            const salt = !p.ok && s.saltados[p.k];
+            const esAhora = i === ahora;
+            const num = p.ok ? '<span class="c298-num ok">✓</span>' : `<span class="c298-num ${esAhora ? 'ahora' : (salt ? 'salt' : '')}">${i + 1}</span>`;
+            let der = '';
+            if (p.ok) der = `<span class="c298-est ok">Hecho</span>`;
+            else if (esAhora) der = (p.opc ? `<button type="button" class="c298-salta" data-k="${p.k}" data-a="saltar">Saltar</button>` : '') + `<button type="button" class="c298-btn" data-k="${p.k}" data-a="hacer">${p.btn}</button>`;
+            else der = (p.opc && !salt ? `<button type="button" class="c298-salta" data-k="${p.k}" data-a="saltar">Saltar</button>` : '') + `<button type="button" class="c298-btn sec" data-k="${p.k}" data-a="hacer">${salt ? 'Hacer' : p.btn}</button>`;
+            return `<div class="c298-paso ${esAhora ? 'ahora' : ''}" style="cursor:default;">${num}<span class="c298-txt"><b style="${p.ok || esAhora ? '' : 'color:#d6c5ca;'}">${p.t}${p.opc ? '<span class="c298-opc">OPCIONAL</span>' : ''}</b><span>${salt ? (p.k === 'ia' ? 'Saltado · queda en Pendientes' : 'Saltado') : p.sub}</span></span>${der}</div>`;
+        }).join('');
+        const fin = ahora === -1;
+        cont.innerHTML = `
+            <div style="padding:12px 14px 10px;"><div style="display:flex; align-items:center;"><span class="c298-tit">${fin ? 'PARTIDO CERRADO ✓' : 'CERRAR EL PARTIDO'}</span><small style="margin-left:auto; font-size:12px; color:#c7b4ba;">${fin ? 'Todo listo' : `Paso ${ahora + 1} de ${ps.length}`}</small></div>
+            <div class="c298-barra"><i style="width:${Math.round(listos / ps.length * 100)}%"></i></div></div>
+            ${filas}
+            <div class="c298-pie"><button type="button" data-a="csv">Exportar matriz (.csv)</button><button type="button" data-a="nuevo">${fin ? 'Preparar el siguiente partido ›' : 'Partido nuevo'}</button></div>`;
+    }
+    if ($('c298Cierre')) $('c298Cierre').addEventListener('click', (ev) => {
+        const b = ev.target.closest('[data-a]'); if (!b) return;
+        const a = b.dataset.a, k = b.dataset.k, s = estado();
+        if (a === 'csv') return pulsar('exportCsvBtn');
+        if (a === 'nuevo') return pulsar('masNuevoBtn');
+        if (a === 'saltar') {
+            if (k === 'guardar') return;
+            s.saltados[k] = true; return guardarEstado(s);
+        }
+        delete s.saltados[k];
+        if (k === 'revisar') { s.hechos.revisar = true; guardarEstado(s); const st = $('statsGeneralesPostPartido'); if (st) st.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+        if (k === 'guardar') { pulsar('addToSeasonBtn'); return guardarEstado(s); }
+        if (k === 'ia') { pulsar('bannerIaBtn'); return guardarEstado(s); }
+        if (k === 'acta') { pulsar('exportPdfBtn'); if (partidoYaTransferido) s.hechos.acta = true; return guardarEstado(s); }
+        if (k === 'wa') { llamar('compartirPorWhatsApp'); s.hechos.wa = true; return guardarEstado(s); }
+    });
+
+    // ───────── Fase de la pantalla y repintado ─────────
+    function fase() { return matchFinished ? 'final' : (partidoEmpezado ? 'durante' : 'antes'); }
+    let faseVieja = '';
+    function tick() {
+        try {
+            const f = fase();
+            if (f !== faseVieja) {
+                document.body.classList.remove('f298-antes', 'f298-durante', 'f298-final');
+                document.body.classList.add('f298-' + f);
+                faseVieja = f; firmaAntes = ''; firmaCierre = '';
+            }
+            if (f === 'antes') pintarAntes();
+            const pr = $('previaRow'), rep = $('visorRepararBtn');
+            if (pr) pr.classList.toggle('r298-vacia', f === 'antes' && !(rep && rep.style.display && rep.style.display !== 'none'));
+            if (f === 'final') pintarCierre();
+            const n = $('pendBadge'), pb = $('pend298');
+            if (n && pb) { const v = parseInt(n.textContent, 10) || 0; pb.style.display = v ? 'flex' : 'none'; const pn = $('pend298n'); if (pn) pn.textContent = v; }
+        } catch (e) { console.warn('v298:', e); }
+    }
+    tick();
+    setInterval(tick, 700);
+    document.addEventListener('click', () => setTimeout(tick, 60), true);
+})();
 </script>
 </body>
 </html>
