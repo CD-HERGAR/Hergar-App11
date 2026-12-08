@@ -1730,7 +1730,7 @@
             <div id="statsTable"></div>
         </div>
     </div>
-    <footer>HERGAR F11 · Reglamento 70 Minutos<br><span style="font-size:9px;opacity:0.6;">© Javi García Blanco · CC BY-NC-SA 4.0 · Hergar Fut11 v299</span></footer>
+    <footer>HERGAR F11 · Reglamento 70 Minutos<br><span style="font-size:9px;opacity:0.6;">© Javi García Blanco · CC BY-NC-SA 4.0 · Hergar Fut11 v300</span></footer>
 </div>
 
 <!-- MODAL DE TEMPORADA CON COMPARATIVA -->
@@ -26572,6 +26572,206 @@ window.corregirPartido = function (que, i) {
     tick();
     setInterval(tick, 700);
     document.addEventListener('click', () => setTimeout(tick, 60), true);
+})();
+</script>
+<!-- ── v300 · ORDEN EN LA APP (paso 5): todas las pantallas con el mismo estilo — Partidos y Liga como pestañas (la barra
+     de abajo siempre a la vista), Convocatoria en su propia pantalla, Partidos en lista con la ficha de cada partido,
+     y la Liga abriendo en los partidos de la jornada. Solo cambia cómo se ve y dónde está cada cosa. ── -->
+<style>
+    /* La barra de abajo, por encima de Partidos y Liga */
+    .bottom-tabbar { z-index: 9400; }
+    .mas-sheet { z-index: 9401; }
+    #temporadaModal, #ligaModal { background: #120b0f !important; padding-bottom: 96px; box-sizing: border-box; }
+    #temporadaModal > div, #ligaModal > div { background: transparent !important; border: none !important; box-shadow: none !important; margin: 0 auto !important; width: 100% !important; max-width: 480px !important; padding: 16px 16px 24px !important; box-sizing: border-box; }
+    #temporadaTitulo, #liga300Tit { font-family: 'Barlow Condensed', 'Montserrat', sans-serif !important; font-size: 30px !important; font-weight: 800 !important; letter-spacing: .3px !important; color: #fff !important; }
+    .v300-volver { background: none !important; border: none !important; box-shadow: none !important; color: #ff8aa0 !important; font-family: 'Inter', sans-serif !important; font-size: 13px !important; font-weight: 600 !important; padding: 6px 0 !important; min-height: 36px; letter-spacing: 0 !important; }
+    #temporadaMasBtn { background: rgba(255,255,255,.06) !important; border: 1px solid rgba(255,255,255,.14) !important; }
+
+    /* Pestañas de la Liga */
+    #ligaModal .liga-tab { background: transparent !important; color: #bfaab1 !important; border: 1px solid rgba(255,255,255,.14) !important; border-radius: 17px !important; font-family: 'Inter', sans-serif !important; font-size: 12.5px !important; font-weight: 600 !important; letter-spacing: 0 !important; min-height: 36px; padding: 0 14px !important; }
+    #ligaModal .liga-tab.active { background: #b41438 !important; color: #fff !important; border-color: #b41438 !important; font-weight: 700 !important; }
+
+    /* Tarjetas y filas, un mismo estilo */
+    #ligaModal .glass, #temporadaModal .glass { background: linear-gradient(180deg, rgba(180,20,56,.12), rgba(255,255,255,.03) 75%) !important; border: 1px solid rgba(255,92,122,.2) !important; }
+    #ligaModal .liga-equipo-row { flex-wrap: wrap; gap: 8px 10px; }
+    #ligaModal .liga-equipo-nombre { flex: 1 1 60% !important; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: 'Inter', sans-serif; font-size: 14px; font-weight: 600; color: #f4eef0; }
+    #ligaModal .liga-equipo-row > button, #ligaModal .liga-equipo-row > label { background: rgba(255,255,255,.05) !important; color: #e6d8dc !important; border: 1px solid rgba(255,255,255,.14) !important; border-radius: 9px !important; font-family: 'Inter', sans-serif !important; font-weight: 600 !important; min-height: 34px; }
+    #ligaModal .liga-equipo-row > .liga-equipo-del { background: none !important; border: none !important; color: #8f7d83 !important; }
+
+    /* Partidos: lista y ficha */
+    .p300-res { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 12px 6px; margin-bottom: 12px; border-radius: 16px; background: linear-gradient(180deg, rgba(180,20,56,.16), rgba(255,255,255,.035) 75%); border: 1px solid rgba(255,92,122,.22); }
+    .p300-res div { display: flex; flex-direction: column; align-items: center; }
+    .p300-res b { font-family: 'Barlow Condensed', 'Montserrat', sans-serif; font-size: 24px; font-weight: 800; line-height: 1; color: #fff; }
+    .p300-res span { font-size: 10.5px; color: #c7b4ba; margin-top: 2px; }
+    .p300-lista { border-radius: 16px; overflow: hidden; background: linear-gradient(180deg, rgba(180,20,56,.12), rgba(255,255,255,.03) 75%); border: 1px solid rgba(255,92,122,.2); }
+    .p300-fila { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 8px 14px; box-sizing: border-box; background: none; border: none; border-top: 1px solid rgba(255,255,255,.06); color: #f4eef0; text-align: left; font-family: 'Inter', sans-serif; cursor: pointer; }
+    .p300-fila:first-child { border-top: none; }
+    .p300-fila .t { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; }
+    .p300-fila .t b { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .p300-fila .t span { font-size: 11.5px; color: #bfaab1; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    .p300-fila .m { font-family: 'Barlow Condensed', 'Montserrat', sans-serif; font-size: 22px; font-weight: 800; letter-spacing: 1px; }
+    .p300-vde { width: 26px; height: 26px; border-radius: 7px; display: flex; align-items: center; justify-content: center; font-family: 'Barlow Condensed', 'Montserrat', sans-serif; font-size: 15px; font-weight: 800; flex-shrink: 0; }
+    .p300-vde.V { background: #2ed573; color: #08130c; } .p300-vde.E { background: #c9c2c4; color: #151012; } .p300-vde.D { background: #ff5c7a; color: #1a0509; }
+    .p300-tag { font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 7px; }
+    .p300-tag.dlg { background: rgba(110,160,255,.16); color: #c9dbff; } .p300-tag.man { background: rgba(255,255,255,.08); color: #d6c5ca; } .p300-tag.ia { background: rgba(245,166,35,.14); color: #ffd08a; }
+    .p300-pie { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; font-size: 12px; color: #bfaab1; }
+    .p300-pie button { background: none; border: none; color: #ff8aa0; font-weight: 700; font-size: 12px; padding: 8px 0; cursor: pointer; }
+    .p300-marc { display: flex; align-items: center; padding: 14px 16px; border-radius: 16px; background: linear-gradient(180deg, rgba(180,20,56,.18), rgba(255,255,255,.035) 75%); border: 1px solid rgba(255,92,122,.24); }
+    .p300-marc .eq { width: 100px; text-align: center; font-family: 'Barlow Condensed', 'Montserrat', sans-serif; font-size: 15px; font-weight: 700; line-height: 1.1; }
+    .p300-marc .c { margin: 0 auto; display: flex; flex-direction: column; align-items: center; }
+    .p300-marc .c small { font-size: 10.5px; font-weight: 700; letter-spacing: 1.2px; color: #d6c5ca; }
+    .p300-marc .c b { font-family: 'Barlow Condensed', 'Montserrat', sans-serif; font-size: 44px; font-weight: 800; line-height: 1; letter-spacing: 3px; color: #fff; }
+    .p300-lab { margin: 16px 2px 6px; font-size: 11px; font-weight: 700; letter-spacing: 1.2px; color: #ff8aa0; font-family: 'Inter', sans-serif; }
+    .p300-ico { width: 34px; height: 34px; border-radius: 10px; background: rgba(180,20,56,.22); display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 16px; }
+    #temporadaModal button[onclick*="cargaManualBtn"]:not(.p300-man) { display: none !important; }
+    #temporadaModal.p300-det #pend298 { display: none !important; }
+    .p300-datos .partido-row { background: transparent !important; border: none !important; padding: 0 !important; margin: 0 !important; }
+    .p300-datos .pr-header, .p300-datos .pr-corregir, .p300-datos .partido-row > button { display: none !important; }
+
+    /* Convocatoria en su propia pantalla (antes del partido) */
+    body.f298-antes:not(.conv300) #rosterPanel { display: none !important; }
+    body.f298-antes.conv300 #rosterPanel:not(.hidden) { position: fixed; inset: 0; z-index: 9300; margin: 0; border-radius: 0; border: none; overflow-y: auto; overscroll-behavior: contain; background: #120b0f; padding: 0 16px 170px; max-width: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+    body.f298-antes.conv300 #rosterPanel:not(.hidden) > * { max-width: 448px; margin-left: auto; margin-right: auto; }
+    body.f298-antes.conv300 #rosterPanelTitle { display: none !important; }
+    #conv300Head { display: none; }
+    body.f298-antes.conv300 #conv300Head { display: block; padding: 14px 0 6px; }
+    body.f298-antes.conv300 #rosterContador { font-family: 'Barlow Condensed', 'Montserrat', sans-serif !important; font-size: 30px !important; color: #fff !important; padding: 12px 14px; border-radius: 16px; background: linear-gradient(180deg, rgba(180,20,56,.16), rgba(255,255,255,.035) 75%); border: 1px solid rgba(255,92,122,.22); }
+    body.f298-antes.conv300 #rosterList .roster-item { background: transparent !important; border: none !important; border-top: 1px solid rgba(255,255,255,.07) !important; border-radius: 0 !important; margin: 0 !important; padding: 10px 2px !important; }
+    body.f298-antes.conv300 #rosterList .rol-conv-btn { width: 34px; height: 34px; border-radius: 50% !important; }
+    body.f298-antes.conv300 #rosterList .rol-conv-btn.rol-T { background: #2ed573 !important; border-color: #2ed573 !important; color: #08130c !important; }
+    body.f298-antes.conv300 #rosterList .btn-delete-player, body.f298-antes.conv300 #rosterList .btn-edit-dorsal { opacity: .45; }
+    body.f298-antes.conv300 #closeRosterBtn, body.f298-antes.conv300 #publicarConvocatoriaBtn { position: fixed; bottom: calc(78px + env(safe-area-inset-bottom, 0px)); z-index: 9310; min-height: 50px; border-radius: 14px !important; font-family: 'Inter', sans-serif !important; font-size: 14px !important; font-weight: 700 !important; letter-spacing: 0 !important; box-shadow: 0 6px 18px rgba(0,0,0,.5); }
+    body.f298-antes.conv300 #publicarConvocatoriaBtn { left: 16px; width: calc(50% - 20px) !important; max-width: 220px; background: linear-gradient(180deg, #d61a46, #a3102f) !important; color: #fff !important; border: none !important; }
+    body.f298-antes.conv300 #closeRosterBtn { right: 16px; width: calc(50% - 20px) !important; max-width: 220px; background: #1d1418 !important; color: #f4eef0 !important; border: 1px solid rgba(255,255,255,.2) !important; }
+</style>
+<script>
+(function () {
+    'use strict';
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const llamar = (n, ...a) => { try { if (typeof window[n] === 'function') return window[n](...a); } catch (e) { console.error(n, e); } };
+
+    // ───────── Partidos y Liga: «‹ Partido» en vez de «✕ CERRAR», y una sola pestaña abierta a la vez ─────────
+    ['closeTemporadaBtn', 'closeLigaBtn'].forEach(id => { const b = $(id); if (b) { b.textContent = '‹ Partido'; b.classList.add('v300-volver'); } });
+    const ligaTit = document.querySelector('#ligaModal > div > div > span');
+    if (ligaTit) { ligaTit.id = 'liga300Tit'; ligaTit.textContent = 'Liga'; }
+    const tTit = $('temporadaTitulo'); if (tTit) tTit.textContent = 'Partidos';
+    let detalle = null; // partido abierto en Partidos (índice en la temporada)
+    const abierto = (id) => { const m = $(id); return m && m.style.display === 'block'; };
+    document.addEventListener('click', (ev) => {
+        const tab = ev.target.closest && ev.target.closest('.bottom-tab'); if (!tab) return;
+        document.body.classList.remove('conv300');
+        if (tab.id === 'tabLigaBtn' && abierto('temporadaModal')) $('closeTemporadaBtn').click();
+        if (tab.id === 'tabTemporadaBtn') { detalle = null; if (abierto('ligaModal')) $('closeLigaBtn').click(); }
+    }, true);
+
+    // ───────── Liga: abre en los partidos de la jornada; Equipos, al final ─────────
+    const tabs = [...document.querySelectorAll('#ligaModal .liga-tab')];
+    const tabDe = (panel) => tabs.find(b => (b.getAttribute('onclick') || '').includes(panel));
+    const tEq = tabDe('ligaPanelEquipos'), tPa = tabDe('ligaPanelPartidos');
+    if (tEq && tEq.parentElement) { tEq.parentElement.appendChild(tEq); tEq.textContent = '⚙️ Equipos y campos'; }
+    if (tPa) tPa.textContent = '📅 Partidos';
+    const tCl = tabDe('ligaPanelClasif'); if (tCl) tCl.textContent = '📈 Clasificación';
+    const tl = $('tabLigaBtn');
+    if (tl && tPa) tl.addEventListener('click', () => { try { switchTabLiga('ligaPanelPartidos', tPa); } catch (e) {} });
+
+    // ───────── Partidos: resumen, lista limpia y ficha de cada partido ─────────
+    const ICO = { ia: '🤖', acta: '📄', dlg: '📝', gol: '⚽', min: '⏱', tit: '👕', pue: '📍', nino: '🧒' };
+    function filaHTML(ic, t, sub, attr) {
+        return `<button type="button" class="p300-fila" ${attr}><span class="p300-ico">${ic}</span><span class="t"><b>${t}</b>${sub ? `<span>${sub}</span>` : ''}</span><span style="font-size:18px; color:#8f7d83;">›</span></button>`;
+    }
+    const orig = window.renderPartidos;
+    if (typeof orig === 'function') window.renderPartidos = function () {
+        orig.apply(this, arguments);
+        try {
+            const cont = $('partidosContainer'); if (!cont) return;
+            const t = getTemporada(), ps = t.partidos || [];
+            if (!ps.length) return;
+            const filas = [...cont.querySelectorAll(':scope > .partido-row')];
+            const aviso = [...cont.children].filter(el => !el.classList.contains('partido-row'));
+            const tm = $('temporadaModal'); if (tm) tm.classList.toggle('p300-det', detalle != null && !!ps[detalle]);
+            if (detalle != null && ps[detalle] && filas[ps.length - 1 - detalle]) {
+                const i = detalle, p = ps[i], el = filas[ps.length - 1 - i];
+                const res = { V: 'VICTORIA', E: 'EMPATE', D: 'DERROTA' }[p.resultado] || '';
+                const rv = (() => { try { return rvDisponible(t, i); } catch (e) { return false; } })();
+                cont.innerHTML = `
+                    <button type="button" class="v300-volver" data-p300="lista">‹ Todos los partidos</button>
+                    <div class="p300-marc" style="margin-top:6px;"><span class="eq">HERGAR</span><span class="c"><small>${res}</small><b>${esc(p.golesLocal)} – ${esc(p.golesRival)}</b><small style="letter-spacing:0; font-weight:500; margin-top:4px;">${esc(p.fecha || '')}</small></span><span class="eq">${esc(String(p.rival || '').toUpperCase())}</span></div>
+                    <div class="p300-lab">PARA LAS FAMILIAS</div>
+                    <div class="p300-lista">
+                        ${filaHTML(ICO.ia, 'Informe IA', p.analisisIA ? (p.analisisIADesactualizado ? 'Hecho antes de corregir · leer abajo' : 'Leer abajo, en los datos') : 'Sin informe · está en Pendientes', 'data-p300="ia"')}
+                        ${filaHTML(ICO.acta, 'Acta PDF', '3 páginas · descargar', 'data-p300="acta"')}
+                    </div>
+                    <div class="p300-lab">CORREGIR</div>
+                    <div class="p300-lista">
+                        ${rv ? filaHTML(ICO.dlg, 'Revisar apuntes del delegado', 'Añadir acciones que se escaparon', 'data-p300="rv"') : ''}
+                        ${filaHTML(ICO.gol, 'Marcador y goles', 'Resultado, origen, zona y vídeos', 'data-p300="editar"')}
+                        ${filaHTML(ICO.min, 'Minutos y cambios', 'Minuto de cada cambio', 'data-p300="min"')}
+                        ${filaHTML(ICO.tit, 'Titulares', 'El once inicial', 'data-p300="tit"')}
+                        ${filaHTML(ICO.pue, 'Puestos', 'Dónde jugó cada niño', 'data-p300="pue"')}
+                        ${filaHTML(ICO.nino, 'Acciones de un niño', 'Sumar o quitar acciones', 'data-p300="acc"')}
+                    </div>
+                    <div class="p300-lab">DATOS DEL PARTIDO</div>
+                    <div class="p300-datos" id="p300Datos"></div>`;
+                $('p300Datos').appendChild(el);
+                cont.dataset.p300i = i;
+                return;
+            }
+            // Lista
+            const n = (r) => ps.filter(p => p.resultado === r).length;
+            const gf = ps.reduce((a, p) => a + (+p.golesLocal || 0), 0), gc = ps.reduce((a, p) => a + (+p.golesRival || 0), 0);
+            const lista = ps.map((p, i) => ({ p, i })).reverse().map(({ p, i }) => {
+                const tags = [p.dlg ? '<span class="p300-tag dlg">Delegado</span>' : '', p.manual ? '<span class="p300-tag man">A mano</span>' : '', (!p.manual && !p.analisisIA) ? '<span class="p300-tag ia">Sin informe IA</span>' : ''].join('');
+                return `<button type="button" class="p300-fila" data-p300i="${i}"><span class="t"><b>${esc(p.rival || '')}</b><span>${esc(p.fecha || '')}${tags ? ' · ' + tags : ''}</span></span><span class="m">${esc(p.golesLocal)} – ${esc(p.golesRival)}</span><span class="p300-vde ${esc(p.resultado)}">${esc(p.resultado)}</span></button>`;
+            }).join('');
+            cont.innerHTML = '';
+            aviso.forEach(a => cont.appendChild(a));
+            cont.insertAdjacentHTML('beforeend', `
+                <div class="p300-res"><div><b>${n('V')}</b><span>Ganados</span></div><div><b>${n('E')}</b><span>Empatados</span></div><div><b>${n('D')}</b><span>Perdidos</span></div><div><b>${gf}</b><span>A favor</span></div><div><b>${gc}</b><span>En contra</span></div></div>
+                <div class="p300-lista">${lista}</div>
+                <div class="p300-pie"><span>Toca un partido para verlo o corregirlo</span><button type="button" class="p300-man" onclick="document.getElementById('cargaManualBtn').click()">+ Añadir a mano</button></div>`);
+        } catch (e) { console.warn('v300 Partidos:', e); }
+    };
+    const pc = $('partidosContainer');
+    if (pc) pc.addEventListener('click', (ev) => {
+        const f = ev.target.closest('[data-p300i]');
+        if (f && !f.closest('.p300-datos')) { detalle = parseInt(f.dataset.p300i, 10); window.renderPartidos(); const m = $('temporadaModal'); if (m) m.scrollTop = 0; window.scrollTo(0, 0); return; }
+        const b = ev.target.closest('[data-p300]'); if (!b) return;
+        const a = b.dataset.p300, i = detalle;
+        if (a === 'lista') { detalle = null; window.renderPartidos(); window.scrollTo(0, 0); return; }
+        if (a === 'ia') { const d = document.querySelector('#p300Datos details'); if (d) { d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'start' }); } else llamar('abrirPendientes'); return; }
+        if (a === 'acta') return llamar('descargarActaPartido', i);
+        if (a === 'rv') return llamar('abrirRevisarDelegado', i);
+        if (a === 'editar') return llamar('abrirEditarPartido', i);
+        if (a === 'acc') return llamar('abrirCorregirAcciones', i);
+        if (a === 'min' || a === 'tit' || a === 'pue') return llamar('corregirPartido', a, i);
+    });
+    try { if (abierto('temporadaModal')) window.renderPartidos(); } catch (e) {}
+
+    // ───────── Convocatoria: su propia pantalla antes del partido ─────────
+    const rp = $('rosterPanel');
+    if (rp) rp.insertAdjacentHTML('afterbegin', '<div id="conv300Head"><button type="button" class="v300-volver" id="conv300Volver">‹ Partido</button><div class="bc298" style="font-size:30px; font-weight:800; color:#fff; line-height:1.05;">Convocatoria</div><div id="conv300Sub" style="font-size:12.5px; color:#c7b4ba; margin:2px 0 10px;"></div></div>');
+    const volver = $('conv300Volver');
+    if (volver) volver.onclick = () => { document.body.classList.remove('conv300'); window.scrollTo(0, 0); };
+    const abrirConv = () => { document.body.classList.add('conv300'); if (rp) rp.scrollTop = 0; };
+    ['configPlantillaBtn', 'masConvBtn'].forEach(id => { const b = $(id); if (b) b.addEventListener('click', abrirConv); });
+    // Desde «Preparar el partido»: Convocatoria y Pizarra (si la convocatoria sigue abierta) la abren
+    document.addEventListener('click', (ev) => {
+        const p = ev.target.closest && ev.target.closest('#c298Antes [data-fn="conv"], #c298Antes [data-fn="pizarra"]');
+        if (!p) return;
+        if (p.dataset.fn === 'pizarra' && rp && !rp.classList.contains('hidden')) { ev.stopPropagation(); abrirConv(); }
+    }, true);
+    setInterval(() => {
+        try {
+            if (rp && rp.classList.contains('hidden')) document.body.classList.remove('conv300');
+            if (document.body.classList.contains('conv300')) {
+                const s = $('conv300Sub'), r = (($('rivalNameInput') || {}).value || '').trim();
+                if (s) s.textContent = r && r.toUpperCase() !== 'RIVAL' ? 'Próximo partido · vs ' + r : 'Próximo partido';
+                const c = $('closeRosterBtn'); if (c && c.textContent !== 'Ir a la pizarra ›') c.textContent = 'Ir a la pizarra ›';
+                const pb = $('publicarConvocatoriaBtn'); if (pb && pb.textContent.trim() !== 'Publicar convocatoria') pb.textContent = 'Publicar convocatoria';
+            }
+        } catch (e) {}
+    }, 500);
 })();
 </script>
 </body>
