@@ -1730,7 +1730,7 @@
             <div id="statsTable"></div>
         </div>
     </div>
-    <footer>HERGAR F11 · Reglamento 70 Minutos<br><span style="font-size:9px;opacity:0.6;">© Javi García Blanco · CC BY-NC-SA 4.0 · Hergar Fut11 v298</span></footer>
+    <footer>HERGAR F11 · Reglamento 70 Minutos<br><span style="font-size:9px;opacity:0.6;">© Javi García Blanco · CC BY-NC-SA 4.0 · Hergar Fut11 v299</span></footer>
 </div>
 
 <!-- MODAL DE TEMPORADA CON COMPARATIVA -->
@@ -26427,7 +26427,7 @@ window.corregirPartido = function (que, i) {
             `<span class="c298-txt"><b>${tit}</b><span>${sub}</span></span>${extra || ''}<span class="c298-est ${ok ? 'ok' : 'falta'}">${ok ? 'Hecho' : 'Falta'}</span></button>`;
     }
     const ACC = {
-        conv: () => pulsar('configPlantillaBtn'),
+        conv: () => { let pp = null; try { pp = getLiga().proximoPublicado; } catch (e) {} pulsar(pp ? 'configPlantillaBtn' : 'tabLigaBtn'); },
         pizarra: () => { const f = document.querySelector('.soccer-field'); if (f) f.scrollIntoView({ behavior: 'smooth', block: 'center' }); },
         publicar: () => { if (compartirEnVivo) pulsar('avisarAlineacionBtn'); else pulsar('publicarAlineacionBtn'); },
         liga: () => pulsar('tabLigaBtn'),
@@ -26448,19 +26448,23 @@ window.corregirPartido = function (que, i) {
         const x = proximo();
         const conv = Object.values(playersData || {}).filter(p => p && p.convocado).length;
         const enCampo = (onFieldIds || []).length;
+        // v299: la convocatoria cuenta como hecha solo si está publicada para ESTE partido (los convocados del partido anterior se quedan marcados)
+        let pubConv = 0, hayProx = false;
+        try { const pp = getLiga().proximoPublicado; hayProx = !!pp; if (pp && (!x.p || pp.id === x.p.id) && Array.isArray(pp.convocados)) pubConv = pp.convocados.length; } catch (e) {}
+        const convOk = pubConv > 0, pizOk = convOk && enCampo >= 11;
         const form = ($('formationSelector') || {}).value || '';
         const pub = !!compartirEnVivo;
         const avisado = pub && (($('avisarAlineacionBtn') || {}).innerText || '').includes('ENVIADO');
-        const firma = JSON.stringify([x.rival, x.fecha, x.hora, x.campo, x.casa, x.jornada, conv, enCampo, form, pub, avisado]);
+        const firma = JSON.stringify([x.rival, x.fecha, x.hora, x.campo, x.casa, x.jornada, conv, enCampo, form, pub, avisado, pubConv, hayProx]);
         if (firma === firmaAntes) return;
         firmaAntes = firma;
-        const hecho = [conv >= 11, enCampo >= 11, pub].filter(Boolean).length;
+        const hecho = [convOk, pizOk, pub].filter(Boolean).length;
         const nos = `<div class="c298-eq">${escudo(x.hergar, 'CDH')}<span class="nom">HERGAR</span></div>`;
         const ellos = `<div class="c298-eq">${escudo(x.eq, (x.rival || '?').slice(0, 3).toUpperCase())}<span class="nom">${esc((x.rival || 'Rival sin elegir').toUpperCase())}</span></div>`;
         const lugar = [x.campo, x.casa == null ? '' : (x.casa ? 'Casa' : 'Fuera')].filter(Boolean).join(' · ');
         cont.innerHTML = `
             <section class="c298 c298-prox">
-                <div style="display:flex; align-items:center;"><span class="c298-k">PRÓXIMO PARTIDO${x.jornada ? ' · JORNADA ' + x.jornada : ''}</span><button type="button" class="c298-cambiar" data-fn="cambiarRival" style="margin-left:auto;">Cambiar rival ▾</button></div>
+                <div style="display:flex; align-items:center;"><span class="c298-k">PRÓXIMO PARTIDO${x.jornada ? ' · JORNADA ' + x.jornada : ''}</span><button type="button" class="c298-cambiar" data-fn="cambiarRival" style="margin-left:auto; flex-shrink:0;">Cambiar ▾</button></div>
                 <div class="c298-eqs">${x.casa === false ? ellos : nos}
                     <div class="c298-hora"><b>${esc(x.hora || 'VS')}</b><span>${esc(x.fecha || '')}</span></div>
                     ${x.casa === false ? nos : ellos}</div>
@@ -26468,8 +26472,8 @@ window.corregirPartido = function (que, i) {
             </section>
             <section class="c298" style="margin-top:12px;">
                 <div class="c298-cab"><span class="c298-tit">PREPARAR EL PARTIDO</span><small>${hecho} de 3 hechos</small></div>
-                ${paso(1, conv >= 11, 'Convocatoria', `${conv} convocados · publicarla y subir jugadores`, 'conv')}
-                ${paso(2, enCampo >= 11, 'Pizarra', `${esc(form ? '1-' + form : '')} · ${enCampo} de 11 en el campo`, 'pizarra')}
+                ${paso(1, convOk, 'Convocatoria', convOk ? `${pubConv} convocados · publicada` : (hayProx ? 'Elige a los convocados y publícala' : 'Antes publica el próximo partido en la Liga'), 'conv')}
+                ${paso(2, pizOk, 'Pizarra', convOk ? `${esc(form ? '1-' + form : '')} · ${enCampo} de 11 en el campo` : 'Después de la convocatoria', 'pizarra')}
                 ${paso(3, pub, 'Publicar en el visor', pub ? (avisado ? 'Publicada y avisado · se actualiza sola' : 'Publicada · toca para avisar a las familias') : 'La alineación y el aviso a las familias', 'publicar')}
             </section>`;
         const pie = $('c298AntesPie');
