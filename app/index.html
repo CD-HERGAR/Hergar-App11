@@ -1730,7 +1730,7 @@
             <div id="statsTable"></div>
         </div>
     </div>
-    <footer>HERGAR F11 · Reglamento 70 Minutos<br><span style="font-size:9px;opacity:0.6;">© Javi García Blanco · CC BY-NC-SA 4.0 · Hergar Fut11 v301</span></footer>
+    <footer>HERGAR F11 · Reglamento 70 Minutos<br><span style="font-size:9px;opacity:0.6;">© Javi García Blanco · CC BY-NC-SA 4.0 · Hergar Fut11 v302</span></footer>
 </div>
 
 <!-- MODAL DE TEMPORADA CON COMPARATIVA -->
@@ -26771,6 +26771,47 @@ window.corregirPartido = function (que, i) {
             }
         } catch (e) {}
     }, 500);
+})();
+</script>
+<!-- ── v302 · ORDEN EN LA APP (paso 6): las ventanas (editar y corregir partidos, IA, Ajustes, temporadas, rivales…)
+     con el mismo estilo: fondo del club, títulos blancos, botón principal rojo y «‹ Volver» en vez de «✕ CERRAR». Solo estilo. ── -->
+<style>
+    [id$="Modal"][style*="rgba(0,0,0,0.88)"], [id$="Modal"][style*="rgba(0, 0, 0, 0.88)"], [id$="Modal"][style*="rgba(0,0,0,0.92)"] { background: #120b0f !important; }
+    [style*="background:#111827"], [style*="background: #111827"], [style*="background:#132518"] { background: linear-gradient(180deg, #21131a, #170e13 60%) !important; border-color: rgba(255,92,122,.22) !important; box-shadow: none !important; }
+    [id$="Modal"] span[style*="font-weight:900"][style*="letter-spacing"], [id$="Modal"] span[style*="font-weight: 900"][style*="letter-spacing"] { font-family: 'Barlow Condensed', 'Montserrat', sans-serif !important; font-size: 24px !important; font-weight: 800 !important; letter-spacing: .3px !important; color: #fff !important; }
+    [id$="Modal"] button[style*="linear-gradient(135deg,#2ed573"], [id$="Modal"] button[style*="linear-gradient(135deg, #2ed573"],
+    [id$="Modal"] button[style*="linear-gradient(135deg,#8e44ad"], [id$="Modal"] button[style*="linear-gradient(135deg, #8e44ad"],
+    [id$="Modal"] button[style*="linear-gradient(135deg,#f5a623"], [id$="Modal"] button[style*="linear-gradient(135deg,#e67e22"] {
+        background: linear-gradient(180deg, #d61a46, #a3102f) !important; color: #fff !important; border: none !important; box-shadow: 0 6px 18px rgba(180,20,56,.35) !important; font-family: 'Inter', sans-serif !important; font-weight: 700 !important; letter-spacing: 0 !important; border-radius: 12px !important; }
+    #ajustesModal .aj-sec { background: linear-gradient(180deg, rgba(180,20,56,.10), rgba(255,255,255,.03) 75%); border-color: rgba(255,92,122,.2); }
+    #ajustesModal .aj-sec[open] { border-color: rgba(255,92,122,.55); }
+    #pendModal { background: #120b0f; }
+    #ajustesModal { background: #120b0f !important; }
+    #ajustesModal > div > div:first-child { flex-direction: column; align-items: flex-start !important; gap: 0 !important; }
+    #ajustesModal > div > div:first-child > div { font-family: 'Barlow Condensed', 'Montserrat', sans-serif !important; font-size: 30px !important; font-weight: 800 !important; letter-spacing: .3px !important; color: #fff !important; }
+    #ajCerrarBtn { width: auto !important; height: auto !important; min-height: 36px; border: none !important; background: none !important; color: #ff8aa0 !important; font-family: 'Inter', sans-serif !important; font-size: 13px !important; font-weight: 600 !important; padding: 6px 0 !important; }
+</style>
+<script>
+(function () {
+    'use strict';
+    const re = /^\s*✕\s*(CERRAR|Cerrar)\s*$/;
+    function volveres() {
+        document.querySelectorAll('button').forEach(b => {
+            if (b.dataset.v302 || b.children.length || !re.test(b.textContent || '')) return;
+            b.dataset.v302 = '1'; b.textContent = '‹ Volver'; b.classList.add('v300-volver');
+        });
+    }
+    const aj = document.getElementById('ajCerrarBtn'); if (aj) { aj.textContent = '‹ Club'; const t = aj.nextElementSibling; if (t) t.textContent = 'Ajustes'; }
+    volveres();
+    setInterval(volveres, 1500);
+    // Lo que se abre desde Club no puede quedar debajo de Partidos o Liga: se cierran antes
+    const sheet = document.getElementById('masSheet');
+    if (sheet) sheet.addEventListener('click', (ev) => {
+        if (!ev.target.closest('.mas-item')) return;
+        [['temporadaModal', 'closeTemporadaBtn'], ['ligaModal', 'closeLigaBtn']].forEach(([m, c]) => {
+            const el = document.getElementById(m); if (el && el.style.display === 'block') { const b = document.getElementById(c); if (b) b.click(); }
+        });
+    }, true);
 })();
 </script>
 </body>
