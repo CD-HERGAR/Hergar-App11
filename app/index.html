@@ -11578,7 +11578,7 @@
                 const f = cl.find(x => x.id === rid);
                 const ida = liga.partidos.filter(x => ligaPartidoJugado(x) && ((x.local === h && x.visitante === rid) || (x.local === rid && x.visitante === h)))
                     .map(x => `${nombreEquipoLiga(liga, x.local)} ${x.golesLocal}-${x.golesVisitante} ${nombreEquipoLiga(liga, x.visitante)}`).join(' · ');
-                L.push(`PRÓXIMO PARTIDO: ${casa ? 'en casa' : 'fuera'} contra ${nombreEquipoLiga(liga, rid)}${nx.fechaPartido || nx.fecha ? ` (${nx.fechaPartido || nx.fecha})` : ''}${f && f.pj ? `, que va ${f.pos}.º con ${f.pts} puntos (GF ${f.gf}, GC ${f.gc})` : ''}${ida ? `. Esta temporada: ${ida}` : ''}.`);
+                L.push(`PRÓXIMO PARTIDO: ${casa ? 'en casa' : 'fuera'} contra ${nombreEquipoLiga(liga, rid)}${nx.fechaPartido || nx.fecha ? ` (${fechaLargaIA(nx.fechaPartido || nx.fecha)})` : ''}${f && f.pj ? `, que va ${f.pos}.º con ${f.pts} puntos (GF ${f.gf}, GC ${f.gc})` : ''}${ida ? `. Esta temporada: ${ida}` : ''}.`);
             }
         } catch (e) { console.error('IA próximo v287:', e); }
         try { // CAMBIOS IMPOSIBLES (un niño que vuelve a entrar después de salir): es un error al apuntar
@@ -22066,6 +22066,8 @@ ${separador}`;
         return (p.vuelta - 1) * porVuelta + p.jornada;
     }
     function fechaLigaAISO(f) { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(f || ''); return m ? `${m[3]}-${m[2]}-${m[1]}` : ''; }
+    // v297 · fecha con el día de la semana ya calculado, para que la IA no lo deduzca (decía «sábado 13» siendo el 12)
+    function fechaLargaIA(f) { const iso = fechaLigaAISO(f || ''); if (!iso) return f || ''; const [y, m, d] = iso.split('-').map(Number); const dt = new Date(y, m - 1, d); return `${['domingo','lunes','martes','miércoles','jueves','viernes','sábado'][dt.getDay()]} ${d} de ${['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'][m - 1]} de ${y}`; }
     function fechaISOALiga(iso) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); return m ? `${m[3]}/${m[2]}/${m[1]}` : ''; }
 
     function renderLigaProximo() {
@@ -22465,7 +22467,7 @@ Responde SOLO con este JSON: {"localId":null,"visitanteId":null,"golesLocal":nul
         const jug = D.P.filter(q => q.jugado);
         const L = [];
         const pct = x => (x == null ? '—' : pronPct(x) + ' %');
-        L.push(`PARTIDO: jornada ${ligaNumJornadaGlobal(liga, p)}, ${nom(IDX[p.local])} (local) contra ${nom(IDX[p.visitante])} (visitante). El Hergar juega ${esCasa ? 'en casa' : 'fuera'}.${p.fechaPartido ? ' Fecha: ' + p.fechaPartido + '.' : ''}${p.hora ? ' Hora: ' + p.hora + '.' : ''}${campoElegidoTxt(liga, p) ? ' Campo: ' + campoElegidoTxt(liga, p) + '.' : ''}`);
+        L.push(`PARTIDO: jornada ${ligaNumJornadaGlobal(liga, p)}, ${nom(IDX[p.local])} (local) contra ${nom(IDX[p.visitante])} (visitante). El Hergar juega ${esCasa ? 'en casa' : 'fuera'}.${p.fechaPartido ? ' Fecha: ' + fechaLargaIA(p.fechaPartido) + ' (cópiala tal cual, con su día de la semana).' : ''}${p.hora ? ' Hora: ' + p.hora + '.' : ''}${campoElegidoTxt(liga, p) ? ' Campo: ' + campoElegidoTxt(liga, p) + '.' : ''}`);
         L.push(`Liga: Infantil Primera Salamanca Grupo 1, ${NT} equipos, 3 vueltas. Solo sube a Segunda el campeón; no hay descensos.`);
         if (!jug.length || H < 0 || riv == null) { L.push('Todavía no hay resultados en la Liga.'); return L.join('\n'); }
         const J = Math.max(...jug.map(q => q.jg));
@@ -22538,7 +22540,7 @@ REGLAS:
 - Usa SOLO estos datos. Si algo no está, no lo menciones ni lo deduzcas (nada de lesiones, bajas, estilos de juego, entrenadores, tiempo o ambiente).
 - Del rival no nombres a ningún niño.
 - Del Hergar puedes nombrar a 2 o 3 niños como mucho, solo por su nombre de pila y solo con lo que venga en DATOS INDIVIDUALES Y RACHAS DEL HERGAR. Siempre en positivo: nunca compares a un niño para mal ni menciones a nadie por algo negativo.
-- Los números (puntos, puestos, ranking, porcentajes, marcadores, minutos) se copian tal cual.
+- Los números (puntos, puestos, ranking, porcentajes, marcadores, minutos) y la fecha con su día de la semana se copian tal cual; no calcules tú el día.
 - Los minutos de los goles solo existen para el último partido del rival que viene en la captura; de los demás partidos solo hay resultados.
 - Busca lo más jugoso cruzando los datos: contra quién sacó cada resultado (su puesto y su ranking), rachas que se vean en los resultados, lo que está en juego, la ida si la hubo. Si dices que algo es "una racha" o "un patrón", tiene que verse claramente en los datos.
 - No inventes predicciones: si hablas de quién es favorito, usa el pronóstico.
