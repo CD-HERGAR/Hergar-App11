@@ -1749,7 +1749,7 @@
             <div id="statsTable"></div>
         </div>
     </div>
-    <footer>HERGAR F11 · Reglamento 70 Minutos<br><span style="font-size:9px;opacity:0.6;">© Javi García Blanco · CC BY-NC-SA 4.0 · Hergar Fut11 v306</span></footer>
+    <footer>HERGAR F11 · Reglamento 70 Minutos<br><span style="font-size:9px;opacity:0.6;">© Javi García Blanco · CC BY-NC-SA 4.0 · Hergar Fut11 v307</span></footer>
 </div>
 
 <!-- MODAL DE TEMPORADA CON COMPARATIVA -->
@@ -26863,6 +26863,104 @@ window.corregirPartido = function (que, i) {
     try { marcar(getLiga()); } catch (e) {} // la primera vez solo apunta cómo están ahora
     const orig = window.publicarLigaFirebase;
     if (typeof orig === 'function') window.publicarLigaFirebase = function (liga) { if (liga) marcar(liga); return orig.apply(this, arguments); };
+})();
+</script>
+<!-- ── v307 · 🧪 PARTIDO DE PRUEBA: para probar la app (o enseñarla) sin que salga nada fuera. Mientras está encendido no se escribe
+     nada en Firebase (ni visor, ni copia en la nube), no se mandan avisos (OneSignal) ni se sube nada a GitHub, y no se puede guardar
+     en la temporada. Al salir, la app vuelve exactamente a como estaba antes de entrar. ── -->
+<style>
+    #prueba307 { position: fixed; top: 0; left: 0; right: 0; z-index: 99990; display: none; align-items: center; gap: 10px; padding: 8px 12px calc(8px + 0px); background: repeating-linear-gradient(135deg, #f5a623 0 14px, #e8941a 14px 28px); color: #1a1206; font-family: 'Inter', sans-serif; font-size: 12px; font-weight: 700; box-shadow: 0 4px 14px rgba(0,0,0,.45); }
+    #prueba307 b { font-family: 'Barlow Condensed', 'Montserrat', sans-serif; font-size: 16px; font-weight: 800; letter-spacing: .5px; }
+    #prueba307 button { margin-left: auto; min-height: 34px; padding: 0 12px; border-radius: 9px; border: none; background: #1a1206; color: #ffd08a; font-weight: 800; font-family: 'Inter', sans-serif; font-size: 12px; cursor: pointer; flex-shrink: 0; }
+    body.prueba307 .app-container { margin-top: 52px; }
+</style>
+<div id="prueba307" role="status"><span>🧪</span><span style="line-height:1.25;"><b>PARTIDO DE PRUEBA</b><br>No se publica, no avisa y no se guarda</span><button type="button" id="prueba307Salir">Salir</button></div>
+<script>
+(function () {
+    'use strict';
+    const FLAG = 'hergar_F11_prueba307', SNAP = 'hergar_F11_prueba307_snap';
+    const CLAVES = ['hergar_F11_playersData', 'hergar_F11_state', 'hergar_F11_matchShareCode', 'hergar_F11_cierre298'];
+    const activo = () => { try { return localStorage.getItem(FLAG) === '1'; } catch (e) { return false; } };
+    const toast = (t) => { try { if (typeof mostrarToast === 'function') return mostrarToast(t); } catch (e) {} alert(t); };
+
+    // 1 · Nada sale fuera: Firebase (visor, copia en la nube, visitas…), avisos de OneSignal y subidas a GitHub
+    function envolverFirebase() {
+        const f = window.__hergarFirebaseSet;
+        if (typeof f === 'function' && !f.__p307) {
+            const g = function () { if (activo()) return Promise.resolve(); return f.apply(this, arguments); };
+            g.__p307 = true; window.__hergarFirebaseSet = g;
+        }
+    }
+    // Se envuelve en el mismo momento en que se crea (el módulo de Firebase se carga después de este código)
+    if (typeof window.__hergarFirebaseSet === 'function') envolverFirebase();
+    else {
+        let actual;
+        try {
+            Object.defineProperty(window, '__hergarFirebaseSet', { configurable: true, get() { return actual; },
+                set(f) { if (typeof f === 'function' && !f.__p307) { const g = function () { if (activo()) return Promise.resolve(); return f.apply(this, arguments); }; g.__p307 = true; actual = g; } else actual = f; } });
+        } catch (e) { setInterval(envolverFirebase, 400); }
+    }
+    const fetchOrig = window.fetch;
+    window.fetch = function (url, opt) {
+        try {
+            if (activo()) {
+                const u = String((url && url.url) || url || ''), m = String((opt && opt.method) || 'GET').toUpperCase();
+                if (/onesignal\.com/.test(u) || (/api\.github\.com/.test(u) && m !== 'GET')) {
+                    return Promise.resolve(new Response('{"prueba":true}', { status: 200, headers: { 'Content-Type': 'application/json' } }));
+                }
+            }
+        } catch (e) {}
+        return fetchOrig.apply(this, arguments);
+    };
+
+    // 2 · No se guarda en la temporada
+    document.addEventListener('click', (ev) => {
+        if (!activo()) return;
+        const b = ev.target.closest && ev.target.closest('#addToSeasonBtn');
+        if (!b) return;
+        ev.stopImmediatePropagation(); ev.preventDefault();
+        toast('🧪 Partido de prueba: no se guarda en la temporada. Sal del modo prueba cuando acabes.');
+    }, true);
+
+    // 3 · Entrar y salir (con la app tal y como estaba)
+    function entrar() {
+        if (typeof partidoEmpezado !== 'undefined' && partidoEmpezado && !(typeof matchFinished !== 'undefined' && matchFinished)) {
+            alert('Hay un partido en marcha. Termínalo antes de empezar un partido de prueba.'); return;
+        }
+        if (!confirm('🧪 Partido de prueba\n\nPuedes hacer todo como en un partido de verdad (convocatoria, pizarra, empezar, goles, cambios, final…) pero:\n• no sale nada en el visor\n• no se mandan avisos de gol\n• no se guarda en la temporada\n\nAl salir, la app vuelve a como está ahora. ¿Empezamos?')) return;
+        try {
+            const snap = {}; CLAVES.forEach(k => { snap[k] = localStorage.getItem(k); });
+            localStorage.setItem(SNAP, JSON.stringify(snap));
+            localStorage.setItem(FLAG, '1');
+        } catch (e) { alert('No se ha podido preparar el partido de prueba (falta espacio en el móvil).'); return; }
+        if (typeof compartirEnVivo !== 'undefined') { try { compartirEnVivo = false; } catch (e) {} }
+        pintar(); llamar('cerrarMasSheet'); window.scrollTo(0, 0);
+    }
+    function salir() {
+        if (!confirm('¿Salir del partido de prueba?\n\nSe borra todo lo apuntado en la prueba y la app vuelve a como estaba.')) return;
+        try {
+            const snap = JSON.parse(localStorage.getItem(SNAP) || '{}');
+            CLAVES.forEach(k => { if (snap[k] == null) localStorage.removeItem(k); else localStorage.setItem(k, snap[k]); });
+            localStorage.removeItem(SNAP); localStorage.removeItem(FLAG);
+        } catch (e) {}
+        location.reload();
+    }
+    function llamar(n) { try { if (typeof window[n] === 'function') window[n](); } catch (e) {} }
+
+    // 4 · Botón en Club y franja naranja arriba
+    const sheet = document.getElementById('masSheet');
+    const item = document.createElement('button');
+    item.className = 'mas-item'; item.id = 'masPrueba307';
+    item.onclick = () => activo() ? salir() : entrar();
+    if (sheet) { const nuevo = document.getElementById('masNuevoBtn'); if (nuevo && nuevo.parentNode === sheet) nuevo.after(item); else sheet.appendChild(item); }
+    document.getElementById('prueba307Salir').onclick = salir;
+    function pintar() {
+        const on = activo();
+        document.getElementById('prueba307').style.display = on ? 'flex' : 'none';
+        document.body.classList.toggle('prueba307', on);
+        item.innerHTML = on ? '<span class="ic">🧪</span>Salir del partido de prueba' : '<span class="ic">🧪</span>Partido de prueba';
+    }
+    pintar();
 })();
 </script>
 </body>
