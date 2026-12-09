@@ -3,8 +3,8 @@
 //   si no hay cobertura (o tarda más de 4 s), se abre la última guardada.
 // - Las librerías y las fuentes se guardan la primera vez y después se usan desde el móvil.
 // - Lo demás (IA, Firebase, GitHub, OneSignal, el tiempo…) va siempre directo a internet.
-const CACHE = 'hgapp-v138';
-const APP = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'];
+const CACHE = 'hgapp-v305'; // v305: + portada
+const APP = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png', './img/portada.jpg'];
 const LIBS = [
   'https://cdn.jsdelivr.net/npm/lz-string@1.5.0/libs/lz-string.min.js',
   'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',
