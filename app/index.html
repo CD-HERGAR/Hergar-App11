@@ -1733,7 +1733,7 @@
             <div id="statsTable"></div>
         </div>
     </div>
-    <footer>HERGAR F11 · Reglamento 70 Minutos<br><span style="font-size:9px;opacity:0.6;">© Javi García Blanco · CC BY-NC-SA 4.0 · Hergar Fut11 v303</span></footer>
+    <footer>HERGAR F11 · Reglamento 70 Minutos<br><span style="font-size:9px;opacity:0.6;">© Javi García Blanco · CC BY-NC-SA 4.0 · Hergar Fut11 v304</span></footer>
 </div>
 
 <!-- MODAL DE TEMPORADA CON COMPARATIVA -->
@@ -26817,6 +26817,35 @@ window.corregirPartido = function (que, i) {
             const el = document.getElementById(m); if (el && el.style.display === 'block') { const b = document.getElementById(c); if (b) b.click(); }
         });
     }, true);
+})();
+</script>
+<!-- ── v304 · ⚠️ CAMBIO DE HORARIO: si cambia la hora o el día de un partido del Hergar que aún no se ha jugado, se apunta lo de antes
+     (horaAntes / fechaAntes) y el visor lo avisa bien a la vista en la tarjeta del próximo partido hasta que se juega. ── -->
+<script>
+(function () {
+    'use strict';
+    const K = 'hergar_horarios304';
+    function marcar(liga) {
+        let cambio = false;
+        try {
+            let snap = null; try { snap = JSON.parse(localStorage.getItem(K) || 'null'); } catch (e) {}
+            const nuevo = {};
+            ligaPendientesHergar(liga).forEach(p => {
+                const cur = { h: p.hora || '', f: p.fechaPartido || '' }, old = snap && snap[p.id];
+                if (old) {
+                    if (old.h && cur.h && old.h !== cur.h) { p.horaAntes = old.h; p.horarioCambioTs = Date.now(); cambio = true; }
+                    if (old.f && cur.f && old.f !== cur.f) { p.fechaAntes = old.f; p.horarioCambioTs = Date.now(); cambio = true; }
+                }
+                nuevo[p.id] = cur;
+            });
+            localStorage.setItem(K, JSON.stringify(nuevo));
+            if (cambio) localStorage.setItem(LIGA_STORAGE_KEY, JSON.stringify(liga));
+        } catch (e) { console.warn('v304 horario:', e); }
+        return cambio;
+    }
+    try { marcar(getLiga()); } catch (e) {} // la primera vez solo apunta cómo están ahora
+    const orig = window.publicarLigaFirebase;
+    if (typeof orig === 'function') window.publicarLigaFirebase = function (liga) { if (liga) marcar(liga); return orig.apply(this, arguments); };
 })();
 </script>
 </body>
