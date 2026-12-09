@@ -1577,6 +1577,9 @@
             catch (e) { console.warn("Firebase on error:", e); return () => {}; }
         };
     </script>
+<!-- v303: al abrir, la app no se enseña hasta que tiene puesto el aspecto nuevo (antes se veía medio segundo el antiguo) -->
+<style id="arranque303">html, body { background: #0e0a0d !important; } .app-container, .bottom-tabbar { opacity: 0 !important; }</style>
+<script>setTimeout(function () { var s = document.getElementById('arranque303'); if (s) s.remove(); }, 4000);</script>
 </head>
 <body>
 <div class="app-container">
@@ -1730,7 +1733,7 @@
             <div id="statsTable"></div>
         </div>
     </div>
-    <footer>HERGAR F11 · Reglamento 70 Minutos<br><span style="font-size:9px;opacity:0.6;">© Javi García Blanco · CC BY-NC-SA 4.0 · Hergar Fut11 v302</span></footer>
+    <footer>HERGAR F11 · Reglamento 70 Minutos<br><span style="font-size:9px;opacity:0.6;">© Javi García Blanco · CC BY-NC-SA 4.0 · Hergar Fut11 v303</span></footer>
 </div>
 
 <!-- MODAL DE TEMPORADA CON COMPARATIVA -->
@@ -26804,6 +26807,8 @@ window.corregirPartido = function (que, i) {
     const aj = document.getElementById('ajCerrarBtn'); if (aj) { aj.textContent = '‹ Club'; const t = aj.nextElementSibling; if (t) t.textContent = 'Ajustes'; }
     volveres();
     setInterval(volveres, 1500);
+    // v303: ya está todo con el aspecto nuevo: se enseña la app
+    requestAnimationFrame(() => { const st = document.getElementById('arranque303'); if (st) st.remove(); });
     // Lo que se abre desde Club no puede quedar debajo de Partidos o Liga: se cierran antes
     const sheet = document.getElementById('masSheet');
     if (sheet) sheet.addEventListener('click', (ev) => {
