@@ -1749,7 +1749,7 @@
             <div id="statsTable"></div>
         </div>
     </div>
-    <footer>HERGAR F11 · Reglamento 70 Minutos<br><span style="font-size:9px;opacity:0.6;">© Javi García Blanco · CC BY-NC-SA 4.0 · Hergar Fut11 v308</span></footer>
+    <footer>HERGAR F11 · Reglamento 70 Minutos<br><span style="font-size:9px;opacity:0.6;">© Javi García Blanco · CC BY-NC-SA 4.0 · Hergar Fut11 v309</span></footer>
 </div>
 
 <!-- MODAL DE TEMPORADA CON COMPARATIVA -->
@@ -8720,26 +8720,76 @@
         const url = p && typeof p.fotoUrl === 'string' && /^https:\/\//.test(p.fotoUrl) ? p.fotoUrl : null;
         return url ? { chrome_web_icon: url, firefox_icon: url, chrome_web_image: url } : { chrome_web_icon: LIVE_VIEWER_BASE_URL + 'icon-192.png', firefox_icon: LIVE_VIEWER_BASE_URL + 'icon-192.png' };
     }
+    // v309 · 🔔 AVISOS A LA CARTA: cada móvil del visor elige qué avisos quiere (etiquetas de OneSignal que pone el visor:
+    // golH, golR, desc, res, conv, hora, hijoAv = '1'/'0' y hijo = id del niño de «Mi hijo» o '0'). Los visores que aún no
+    // tienen etiquetas (no han abierto la versión nueva) reciben lo de siempre: goles del Hergar, alineación y cambios de hora.
+    // Encendidos por defecto: goles del Hergar, alineación y cambios de hora (en un móvil sin etiquetas cuentan como «sí»).
+    const AV_TAG = (k, v) => ({ field: 'tag', key: k, relation: '=', value: String(v) });
+    function avFiltro(k, porDefecto) { return porDefecto ? [{ field: 'tag', key: k, relation: 'not_exists' }, { operator: 'OR' }, AV_TAG(k, '1')] : [AV_TAG(k, '1')]; }
+    function avFiltroHijo(id) { return [AV_TAG('hijoAv', '1'), AV_TAG('hijo', id)]; }
+    function avRival() { return (document.getElementById("rivalNameInput")?.value || "RIVAL"); }
+    function avMarcador() { return `HERGAR ${goalsLocal}-${goalsRival} ${avRival()}`; }
+    function avMin() { try { return Math.floor(getElapsedSeconds() / 60) + "'"; } catch (e) { return ''; } }
+    function avUrl() { return matchShareCode ? `${LIVE_VIEWER_BASE_URL}?m=${matchShareCode}&n=1` : `${LIVE_VIEWER_BASE_URL}?n=1`; } // v281: n=1 → se entró tocando el aviso
+    function avNombre(p) { return p && p.name ? String(p.name).split(' ')[0] : ''; }
+    async function avEnviar(filters, titulo, texto, extra) {
+        if (!oneSignalKey()) return null; // v138: sin clave de OneSignal en Ajustes no se manda el aviso
+        try {
+            const r = await fetch('https://api.onesignal.com/notifications', {
+                method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Key ${oneSignalKey()}` },
+                body: JSON.stringify(Object.assign({ app_id: ONESIGNAL_APP_ID, filters, headings: { en: titulo }, contents: { en: texto }, url: avUrl() }, extra || {}))
+            });
+            return r.ok;
+        } catch (e) { console.error('Aviso (' + titulo + '):', e); return false; }
+    }
+    window.hergarAvEnviar = avEnviar; window.hergarAvFiltro = avFiltro; // v309: para el aviso de cambio de hora (otro script)
+    function avDirecto() { return !reproduciendoPrevio && partidoEmpezado && !matchFinished; }
     async function notificarGolPush(jugadorNombre, texto, jugadorId) {
         if (reproduciendoPrevio) return; // v129: los goles del tramo previo no mandan notificación
-        if (!oneSignalKey()) return; // v138: sin clave de OneSignal en Ajustes no se manda el aviso
-        const rivalName = document.getElementById("rivalNameInput")?.value || "RIVAL";
-        try {
-            await fetch('https://api.onesignal.com/notifications', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Key ${oneSignalKey()}`
-                },
-                body: JSON.stringify(Object.assign({
-                    app_id: ONESIGNAL_APP_ID,
-                    included_segments: ['Subscribed Users'],
-                    headings: { en: '⚽ ¡GOOOL!' },
-                    contents: { en: `${texto ? texto + ' ' : (jugadorNombre ? jugadorNombre + ' marca. ' : '')}HERGAR ${goalsLocal}-${goalsRival} ${rivalName}` },
-                    url: matchShareCode ? `${LIVE_VIEWER_BASE_URL}?m=${matchShareCode}&n=1` : `${LIVE_VIEWER_BASE_URL}?n=1` /* v281: n=1 → el visor sabe que se entró tocando la notificación */
-                }, golPushFoto(jugadorId))) // v263
-            });
-        } catch (e) { console.error('Error notificando gol:', e); }
+        if (!oneSignalKey()) return;
+        const tema = { web_push_topic: `gol-${matchShareCode || 'x'}-${goalsLocal}` }; // v309: la asistencia sustituye a este aviso en el móvil de la familia del asistente
+        // a todos los que quieren los goles, menos a la familia del goleador (a ella le llega el suyo, con ⭐)
+        const filtros = jugadorId != null
+            ? [{ field: 'tag', key: 'golH', relation: 'not_exists' }, { operator: 'OR' }, AV_TAG('golH', '1'), AV_TAG('hijoAv', '0'), { operator: 'OR' }, AV_TAG('golH', '1'), AV_TAG('hijoAv', '1'), { field: 'tag', key: 'hijo', relation: '!=', value: String(jugadorId) }]
+            : avFiltro('golH', true);
+        avEnviar(filtros, '⚽ ¡GOOOL!', `${texto ? texto + ' ' : (jugadorNombre ? jugadorNombre + ' marca. ' : '')}${avMarcador()}`, Object.assign({}, golPushFoto(jugadorId), tema)); // v263: con su foto
+        if (jugadorId != null) {
+            const p = playersData[jugadorId];
+            avEnviar(avFiltroHijo(jugadorId), `⭐ ¡GOL DE ${(avNombre(p) || jugadorNombre || '').toUpperCase()}!`, `${avMarcador()} · ${avMin()}`, Object.assign({}, golPushFoto(jugadorId), tema));
+        }
+    }
+    // v309 · ⭐ asistencia: solo a la familia del asistente (en su móvil sustituye al aviso del gol)
+    function notificarAsistPush(p) {
+        if (!p || !avDirecto()) return;
+        avEnviar(avFiltroHijo(p.id), `⭐ Asistencia de ${avNombre(p)}`, `${avMarcador()} · ${avMin()}`, Object.assign({}, golPushFoto(p.id), { web_push_topic: `gol-${matchShareCode || 'x'}-${goalsLocal}` }));
+    }
+    function notificarGolRivalPush() {
+        if (!avDirecto()) return;
+        avEnviar(avFiltro('golR'), `🥅 Gol de ${avRival()}`, `${avMarcador()} · ${avMin()}`);
+    }
+    function notificarDescansoPush() {
+        if (reproduciendoPrevio) return;
+        avEnviar(avFiltro('desc'), `⏸️ Descanso · ${avMarcador()}`, 'Así van las estadísticas: entra al visor.');
+    }
+    function notificarFinalPush(mvp) {
+        if (reproduciendoPrevio) return;
+        const d = goalsLocal - goalsRival;
+        avEnviar(avFiltro('desc'), `🏁 Final · ${avMarcador()}`, d > 0 ? '¡Victoria del Hergar! Mira cómo ha ido el partido.' : d < 0 ? 'Mira cómo ha ido el partido.' : 'Empate. Mira cómo ha ido el partido.');
+        if (mvp && mvp.id != null) {
+            const det = [mvp.goles ? `${mvp.goles} ${mvp.goles === 1 ? 'gol' : 'goles'}` : '', mvp.asistencias ? `${mvp.asistencias} ${mvp.asistencias === 1 ? 'asistencia' : 'asistencias'}` : ''].filter(Boolean).join(' · ');
+            avEnviar(avFiltroHijo(mvp.id), `🏅 ¡${avNombre(mvp)}, MVP del partido!`, `${avMarcador()}${det ? ' · ' + det : ''}`, golPushFoto(mvp.id));
+        }
+    }
+    // v309 · 🎬 resumen listo: al guardar un partido reciente con todos sus goles con vídeo (o marcados sin vídeo), una vez por partido
+    function avisoResumenListo(p) {
+        if (!p || p.avisoResumen || !oneSignalKey()) return;
+        const goles = (Array.isArray(p.goles) ? p.goles : []).filter(g => g.equipo !== 'rival');
+        if (!goles.some(g => g.video && !g.videoOculto) || videosQueFaltan(p)) return;
+        const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(String(p.fecha || ''));
+        if (!m || (Date.now() - new Date(+m[3], +m[2] - 1, +m[1]).getTime()) > 5 * 864e5) return; // solo partidos de los últimos días
+        if (!confirm('🎬 Ya están todos los vídeos de este partido.\n\n¿Avisar a las familias de que el resumen está listo?')) { p.avisoResumen = -1; return; }
+        p.avisoResumen = Date.now();
+        avEnviar(avFiltro('res'), '🎬 Ya está el resumen del partido', `Hergar ${Number(p.golesLocal) || 0}-${Number(p.golesRival) || 0} ${p.rival || ''}: los goles en vídeo, como en la tele.`, { url: `${LIVE_VIEWER_BASE_URL}?n=1` });
     }
 
     let sinergias = {};
@@ -10626,6 +10676,7 @@
             case 'ASISTENCIA':
                 p.asistencias = (p.asistencias || 0) + 1; 
                 p.impacto += REGLAS_IMPACTO.acciones.asistencia; // v105: siempre lo mismo
+                notificarAsistPush(p); // v309 · ⭐ aviso a su familia
                 break;
             case 'PASE_AREA':
                 p.pasesArea = (p.pasesArea || 0) + 1; 
@@ -10730,6 +10781,7 @@
             case 'GOL_RIVAL':
                 goalsRival++;
                 document.getElementById("scoreRival").innerText = goalsRival;
+                notificarGolRivalPush(); // v309
                 onFieldIds.forEach(id => {
                     if (playersData[id]) {
                         impEquipoV145(playersData[id], Math.max((playersData[id].impacto || 0) - 1.00, -5)); // v145
@@ -11185,6 +11237,7 @@
             btn.style.background = "#2ecc71";
             btn.style.color = "#0b0f12";
             saveState();
+            notificarDescansoPush(); // v309
             renderPlayers();
             abrirModalVestuario();
         } else if (partNumber === 2 && !matchRunning) {
@@ -11288,6 +11341,7 @@
 
         // MVP
         const mvp = mvpEnDirecto(); // v161
+        try { notificarFinalPush(mvp); } catch (e) {} // v309
         if (mvp) {
             const mvpMins = Math.floor(mvp.minutosAcumulados / 60);
             const mvpImp = mvpMins > 0 ? (mvp.impacto / mvpMins * 70).toFixed(1) : mvp.impacto.toFixed(1);
@@ -12254,6 +12308,7 @@ Responde SOLO con este JSON exacto (sin markdown, sin texto fuera del JSON). En 
         if (resultado === 'GOL') {
             goalsRival++;
             document.getElementById("scoreRival").innerText = goalsRival;
+            notificarGolRivalPush(); // v309
             onFieldIds.forEach(id => {
                 if (playersData[id]) {
                     impEquipoV145(playersData[id], Math.max((playersData[id].impacto || 0) - PENALTI_CONTRA_GOL_CAMPO, -5)); // v145
@@ -14341,7 +14396,7 @@ Responde SOLO con este JSON exacto (sin markdown, sin texto fuera del JSON). En 
                 headers: { 'Content-Type': 'application/json', 'Authorization': `Key ${oneSignalKey()}` },
                 body: JSON.stringify({
                     app_id: ONESIGNAL_APP_ID,
-                    included_segments: ['Subscribed Users'],
+                    filters: avFiltro('conv', true), // v309: solo a quien quiere el aviso de la alineación
                     headings: { en: '📋 Alineación HERGAR' },
                     contents: { en: `HERGAR vs ${rivalName}: ya puedes ver la alineación` },
                     url: matchShareCode ? `${LIVE_VIEWER_BASE_URL}?m=${matchShareCode}&n=1` : `${LIVE_VIEWER_BASE_URL}?n=1` /* v281: n=1 → el visor sabe que se entró tocando la notificación */
@@ -17983,6 +18038,7 @@ Responde SOLO con este JSON exacto (sin markdown, sin texto fuera del JSON). En 
         } catch (e) { console.error('Recalcular partido:', e); }
         { const tr = trEditLeer(); if (tr.length || Array.isArray(p.tarjetasRival)) p.tarjetasRival = tr; } // v220 (partido antiguo sin tocar: sigue «sin datos»)
 
+        try { if (editandoPartidoIndex === t.partidos.length - 1) avisoResumenListo(p); } catch (e) { console.warn('v309 resumen:', e); } // v309 · 🎬
         saveTemporada(t);
         publicarTemporadaFirebase(t); // ⚽ HERGAR LIVE: refleja la corrección también en el visor
         // v181 · el vídeo que se ha sustituido (o quitado) y los subidos de más en esta edición se borran de GitHub
@@ -24591,7 +24647,7 @@ Responde SOLO con este JSON, sin markdown ni texto fuera: {"partidos":[{"jornada
             }
         }
         const h0 = actionHistory.length, t0 = substitutionTimeline.length;
-        let golDe = null, golPropia = false;
+        let golDe = null, golPropia = false, asistDe = null, golRivalVoz = false; // v309
         reproduciendoPrevio = true; // así no salen las preguntas (asistencia, origen, falta) ni se guarda a medias
         try {
             selectedPlayerId = null; activeActionPlayerId = null; pendingAction = null;
@@ -24599,8 +24655,8 @@ Responde SOLO con este JSON, sin markdown ni texto fuera: {"partidos":[{"jornada
             const boton = (id, btn) => { activeActionPlayerId = id; document.getElementById(btn).onclick(); };
             const rival = (accion) => { pendingAction = accion; registrarAccionRival(); };
             switch (r.act) {
-                case 'GOL': jug(r.j.id, 'GOL'); if (r.asist) jug(r.asist.id, 'ASISTENCIA'); golDe = playersData[r.j.id]; break;
-                case 'ASISTENCIA': jug(r.j.id, 'ASISTENCIA'); break;
+                case 'GOL': jug(r.j.id, 'GOL'); if (r.asist) { jug(r.asist.id, 'ASISTENCIA'); asistDe = playersData[r.asist.id]; } golDe = playersData[r.j.id]; break;
+                case 'ASISTENCIA': jug(r.j.id, 'ASISTENCIA'); asistDe = playersData[r.j.id]; break;
                 case 'TIRO_PUERTA': jug(r.j.id, 'DISPARO_PUERTA'); break;
                 case 'TIRO_FUERA': jug(r.j.id, 'DISPARO_FUERA'); break;
                 case 'PALO': jug(r.j.id, 'PALO'); break;
@@ -24616,7 +24672,7 @@ Responde SOLO con este JSON, sin markdown ni texto fuera: {"partidos":[{"jornada
                 case 'FALTA_CONTRA': document.getElementById('faltaContraBtn').onclick(); break;
                 case 'CORNER_FAVOR': document.getElementById('cornerFavorBtn').onclick(); break;
                 case 'CORNER_CONTRA': document.getElementById('cornerContraBtn').onclick(); break;
-                case 'GOL_RIVAL': rival('GOL_RIVAL'); break;
+                case 'GOL_RIVAL': rival('GOL_RIVAL'); golRivalVoz = true; break;
                 case 'TIRO_RIVAL_PUERTA': rival('TIRO_RIVAL_PUERTA'); break;
                 case 'TIRO_RIVAL_FUERA': rival('TIRO_RIVAL_FUERA'); break;
                 case 'PALO_RIVAL': rival('TIRO_RIVAL_PALO'); break;
@@ -24628,7 +24684,7 @@ Responde SOLO con este JSON, sin markdown ni texto fuera: {"partidos":[{"jornada
                     penaltiEjecutorId = r.j.id; penaltiProvocadorId = r.provoca && enCampo(r.provoca) ? r.provoca.id : null;
                     registrarPenaltiFavor(r.res); if (r.res === 'GOL') golDe = playersData[r.j.id];
                     break;
-                case 'PEN_RIVAL': registrarPenaltiRival(r.res); break;
+                case 'PEN_RIVAL': registrarPenaltiRival(r.res); if (r.res === 'GOL') golRivalVoz = true; break;
                 case 'CAMBIO': r.pares.forEach(p => { selectedPlayerId = p.sale.id; handleBenchPlayerClick(p.entra.id); }); break;
             }
         } finally {
@@ -24643,6 +24699,7 @@ Responde SOLO con este JSON, sin markdown ni texto fuera: {"partidos":[{"jornada
         try { actualizarLiveStats(); } catch (e) {}
         try { if (typeof actualizarLiveMatchStatsBar === 'function') actualizarLiveMatchStatsBar(); } catch (e) {}
         try { if (golDe) notificarGolPush(golDe.name, '', golDe.id); else if (golPropia) notificarGolPush('', 'Gol en propia puerta del rival.'); } catch (e) {}
+        try { if (asistDe) notificarAsistPush(asistDe); if (golRivalVoz) notificarGolRivalPush(); } catch (e) {} // v309
         if (substitutionTimeline.length === t0 && actionHistory.length === h0) return { msg: 'No se ha podido apuntar', mal: true };
         return { msg: textoLog(r), voz: textoVoz(r) };
     }
@@ -26844,7 +26901,7 @@ window.corregirPartido = function (que, i) {
     'use strict';
     const K = 'hergar_horarios304';
     function marcar(liga) {
-        let cambio = false;
+        let cambio = false; const avisar = []; // v309 · 🕐 partidos con la hora o el día cambiados ahora mismo
         try {
             let snap = null; try { snap = JSON.parse(localStorage.getItem(K) || 'null'); } catch (e) {}
             const nuevo = {};
@@ -26853,13 +26910,31 @@ window.corregirPartido = function (que, i) {
                 if (old) {
                     if (old.h && cur.h && old.h !== cur.h) { p.horaAntes = old.h; p.horarioCambioTs = Date.now(); cambio = true; }
                     if (old.f && cur.f && old.f !== cur.f) { p.fechaAntes = old.f; p.horarioCambioTs = Date.now(); cambio = true; }
+                    if ((old.h && cur.h && old.h !== cur.h) || (old.f && cur.f && old.f !== cur.f)) avisar.push({ p, old, cur });
                 }
                 nuevo[p.id] = cur;
             });
             localStorage.setItem(K, JSON.stringify(nuevo));
             if (cambio) localStorage.setItem(LIGA_STORAGE_KEY, JSON.stringify(liga));
+            if (avisar.length && snap) setTimeout(() => avisarCambio(liga, avisar), 400);
         } catch (e) { console.warn('v304 horario:', e); }
         return cambio;
+    }
+    // v309 · 🕐 aviso a las familias (las que lo tienen encendido) si cambia la hora o el día de un partido de los próximos 10 días
+    function avisarCambio(liga, lista) {
+        try {
+            if (typeof window.hergarAvEnviar !== 'function') return;
+            const dia = (f) => { const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(f || ''); return m ? new Date(+m[3], +m[2] - 1, +m[1]) : null; };
+            const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
+            lista.filter(x => { const d = dia(x.cur.f); return d && d >= hoy && (d - hoy) <= 10 * 864e5; }).forEach(({ p, old, cur }) => {
+                const h = ligaHergarId(liga), rivalId = p.local === h ? p.visitante : p.local;
+                let rival = 'el rival'; try { rival = nombreEquipoLiga(liga, rivalId) || rival; } catch (e) {}
+                const nd = dia(cur.f), diaTxt = nd ? ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'][nd.getDay()] + ' ' + nd.getDate() : cur.f;
+                const antes = [old.f !== cur.f ? old.f : '', old.h !== cur.h ? old.h : ''].filter(Boolean).join(' ');
+                if (!confirm(`🕐 Ha cambiado el horario del partido contra ${rival}: ahora ${diaTxt} a las ${cur.h || '¿?'} (antes ${antes}).\n\n¿Avisar a las familias?`)) return;
+                window.hergarAvEnviar(window.hergarAvFiltro('hora', true), '🕐 Cambio de hora', `Hergar – ${rival} pasa a ser el ${diaTxt} a las ${cur.h || '¿?'} (antes ${antes}).`);
+            });
+        } catch (e) { console.warn('v309 aviso horario:', e); }
     }
     try { marcar(getLiga()); } catch (e) {} // la primera vez solo apunta cómo están ahora
     const orig = window.publicarLigaFirebase;
