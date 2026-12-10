@@ -1749,7 +1749,7 @@
             <div id="statsTable"></div>
         </div>
     </div>
-    <footer>HERGAR F11 · Reglamento 70 Minutos<br><span style="font-size:9px;opacity:0.6;">© Javi García Blanco · CC BY-NC-SA 4.0 · Hergar Fut11 v307</span></footer>
+    <footer>HERGAR F11 · Reglamento 70 Minutos<br><span style="font-size:9px;opacity:0.6;">© Javi García Blanco · CC BY-NC-SA 4.0 · Hergar Fut11 v308</span></footer>
 </div>
 
 <!-- MODAL DE TEMPORADA CON COMPARATIVA -->
@@ -12564,6 +12564,7 @@ Responde SOLO con este JSON exacto (sin markdown, sin texto fuera del JSON). En 
         return Object.values(playersData).filter(p => p && p.id != null).map(p => {
             const o = { id: p.id, name: p.name || '', dorsal: p.dorsal == null ? '' : p.dorsal, estado: estadoDe(p) };
             if (p.invitado) o.sube = p.equipoOrigen || 'Otro equipo';
+            if (Array.isArray(p.apodos) && p.apodos.length) o.apodos = p.apodos.slice(); // v308: la voz del delegado los usa
             return o;
         });
     }
@@ -12589,7 +12590,7 @@ Responde SOLO con este JSON exacto (sin markdown, sin texto fuera del JSON). En 
         const once = onFieldIds.length === 11 && onFieldIds.every(id => playersData[id] && playersData[id].convocado) ? onFieldIds.slice() : null;
         let hora = '', fecha = '', campo = '';
         try { const c = contextoLigaIA(rival); if (c) { hora = c.hora || ''; fecha = (c.lp && c.lp.fechaPartido) || ''; campo = (c.campo && c.campo.nombre) || ''; } } catch (e) {}
-        const convocados = conv.sort((a, b) => (a.dorsal || 99) - (b.dorsal || 99)).map(p => ({ id: p.id, name: p.name, dorsal: p.dorsal == null ? '' : p.dorsal }));
+        const convocados = conv.sort((a, b) => (a.dorsal || 99) - (b.dorsal || 99)).map(p => { const o = { id: p.id, name: p.name, dorsal: p.dorsal == null ? '' : p.dorsal }; if (Array.isArray(p.apodos) && p.apodos.length) o.apodos = p.apodos.slice(); return o; }); // v308: apodos para la voz del delegado
         const jug = {};
         convocados.forEach(p => { jug[p.id] = { name: p.name, dorsal: p.dorsal, enCampo: !!(once && once.includes(p.id)), enBanquillo: !(once && once.includes(p.id)), esPortero: !!(once && once[0] === p.id), minutos: 0, goles: 0, asistencias: 0, impacto: 0, impactoPond: 0 }; });
         const payload = {
@@ -12625,7 +12626,7 @@ Responde SOLO con este JSON exacto (sin markdown, sin texto fuera del JSON). En 
         const pon = (t, c) => { if (st) { st.textContent = t; st.style.color = c || '#94a3b8'; } };
         if (!window.__hergarFirebaseSet) { pon('La conexión con la nube aún no está lista. Espera unos segundos y vuelve a pulsar.', '#ff6b7a'); return; }
         const conv = Object.values(playersData).filter(p => p && p.id != null && !p.invitado && estadoDe(p) === 'disponible')
-            .sort((a, b) => (a.dorsal || 99) - (b.dorsal || 99)).map(p => ({ id: p.id, name: p.name || '', dorsal: p.dorsal == null ? '' : p.dorsal }));
+            .sort((a, b) => (a.dorsal || 99) - (b.dorsal || 99)).map(p => { const o = { id: p.id, name: p.name || '', dorsal: p.dorsal == null ? '' : p.dorsal }; if (Array.isArray(p.apodos) && p.apodos.length) o.apodos = p.apodos.slice(); return o; }); // v308
         if (!conv.length) { pon('No hay niños disponibles en la plantilla.', '#ff6b7a'); return; }
         pon('Preparando la prueba en la nube…');
         const cfg = { code: generarCodigoPartido(), pin: String(1000 + Math.floor(Math.random() * 9000)) };
@@ -24367,7 +24368,7 @@ Responde SOLO con este JSON, sin markdown ni texto fuera: {"partidos":[{"jornada
         JUG = lista.filter(p => p && p.name && p.dorsal != null && p.dorsal !== '').map(p => {
             const toks = tokensNombre(p.name), dim = new Set();
             toks.forEach(k => (DIMIN[k] || []).forEach(a => dim.add(a)));
-            return { id: p.id, name: String(p.name).trim(), dorsal: Number(p.dorsal), toks, dimin: [...dim], apodos: (Array.isArray(p.apodos) ? p.apodos : []).map(norm).filter(Boolean) };
+            return { id: p.id, name: String(p.name).trim(), dorsal: Number(p.dorsal), toks, dimin: [...dim], apodos: [...new Set((Array.isArray(p.apodos) ? p.apodos : []).map(norm).filter(Boolean).flatMap(a => { const w = a.split(' '); return w.length > 1 && STOP.has(w[0]) ? [a, w.slice(1).join(' ')] : [a]; }))] }; // v308: «el flaco» también como «flaco»
         }).sort((a, b) => a.dorsal - b.dorsal);
         const cuenta = {};
         JUG.forEach(j => { const f = j.name.split(/\s+/)[0]; cuenta[f] = (cuenta[f] || 0) + 1; });
@@ -24387,10 +24388,10 @@ Responde SOLO con este JSON, sin markdown ni texto fuera: {"partidos":[{"jornada
                 if (!j) return { error: 'Hoy no hay nadie con el ' + d };
                 meter(j, i); continue;
             }
-            if (t.length < 2 || PALABRAS.has(t) || STOP.has(t)) continue;
             const dos = tokens[i + 1] ? t + ' ' + tokens[i + 1] : null;
             let cand = [], usados = 0;
-            if (dos) { const c2 = JUG.filter(j => j.apodos.includes(dos)); if (c2.length) { cand = c2.map(j => ({ j, d: -1 })); usados = 1; } }
+            if (dos) { const c2 = JUG.filter(j => j.apodos.includes(dos)); if (c2.length) { cand = c2.map(j => ({ j, d: -1 })); usados = 1; } } // v308: «el flaco»
+            if (!cand.length && (t.length < 2 || PALABRAS.has(t) || STOP.has(t))) { const c1 = JUG.filter(j => j.apodos.includes(t)); if (!c1.length || STOP.has(t)) continue; cand = c1.map(j => ({ j, d: -1 })); }
             if (!cand.length) JUG.forEach(j => {
                 let mejor = 99;
                 if (j.apodos.includes(t)) mejor = -1;
