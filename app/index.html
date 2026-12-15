@@ -1749,7 +1749,7 @@
             <div id="statsTable"></div>
         </div>
     </div>
-    <footer>HERGAR F11 · Reglamento 70 Minutos<br><span style="font-size:9px;opacity:0.6;">© Javi García Blanco · CC BY-NC-SA 4.0 · Hergar Fut11 v310</span></footer>
+    <footer>HERGAR F11 · Reglamento 70 Minutos<br><span style="font-size:9px;opacity:0.6;">© Javi García Blanco · CC BY-NC-SA 4.0 · Hergar Fut11 v311</span></footer>
 </div>
 
 <!-- MODAL DE TEMPORADA CON COMPARATIVA -->
@@ -19953,7 +19953,7 @@ ${separador}`;
         } catch (e) { sm.innerHTML = '<option value="eleven_multilingual_v2">Eleven Multilingual v2</option>'; if (!c.modelo) { c.modelo = 'eleven_multilingual_v2'; guardarCfg(c); } }
         await pintarCreditos();
     }
-    async function pintarCreditos() {
+    async function pintarCreditos(sinEstado) {
         const t = $('locCreditos'); if (!t) return;
         try {
             const s = await (await el('/user/subscription')).json();
@@ -19961,14 +19961,14 @@ ${separador}`;
             const fecha = s.next_character_count_reset_unix ? new Date(s.next_character_count_reset_unix * 1000).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }) : '';
             t.textContent = `Te quedan ${quedan.toLocaleString('es-ES')} de ${(s.character_limit || 0).toLocaleString('es-ES')} caracteres este mes${fecha ? ` (se renuevan el ${fecha})` : ''}.`;
             t.dataset.quedan = quedan;
-            estado('✓ Conectado a ElevenLabs.', '#2ed573');
-        } catch (e) { t.textContent = ''; delete t.dataset.quedan; estado('✓ Clave guardada (no pude leer los caracteres que te quedan; no pasa nada).', '#2ed573'); }
+            if (!sinEstado) estado('✓ Conectado a ElevenLabs.', '#2ed573');
+        } catch (e) { t.textContent = ''; delete t.dataset.quedan; if (!sinEstado) estado('✓ Clave guardada (no pude leer los caracteres que te quedan; no pasa nada).', '#2ed573'); }
     }
     async function pintarPublicado() {
         const t = $('locPublicado'); if (!t) return;
         try {
             const r = await fetch(urlVisor('locutor/locutor.json') + '?t=' + Date.now(), { cache: 'no-store' });
-            if (!r.ok) { t.textContent = 'Todavía no hay audios en el visor: el botón del locutor no sale hasta que los generes.'; return; }
+            if (!r.ok) { t.textContent = ultimoHecho ? 'Subidos: GitHub tarda 1-2 minutos en publicarlos en el visor…' : 'Todavía no hay audios en el visor: el botón del locutor no sale hasta que los generes.'; return; }
             const m = await r.json();
             t.textContent = `En el visor: ${Object.keys(m.clips || {}).length} audios · voz ${m.vozNombre || '—'} · ${m.fecha ? new Date(m.fecha).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''}`;
         } catch (e) { t.textContent = ''; }
@@ -20041,7 +20041,7 @@ ${separador}`;
             estado('❌ ' + esc(e.message || e) + (ultimoHecho ? ' · Lo grabado se conserva: pulsa «Reintentar la subida».' : ''), '#ff6b7a');
             progreso(null);
             const rb = $('locReintentar'); if (rb && ultimoHecho) rb.style.display = '';
-        } finally { trabajando = false; btns.forEach(b => b.disabled = false); pintarCreditos(); }
+        } finally { trabajando = false; btns.forEach(b => b.disabled = false); pintarCreditos(true); } // v311: no tapar el resultado
     };
     async function subirHecho() {
         const h = ultimoHecho; if (!h) return;
@@ -20051,7 +20051,7 @@ ${separador}`;
         progreso(null);
         const rb = $('locReintentar'); if (rb) rb.style.display = 'none';
         estado(`✅ ${Object.keys(h.man.clips).length} audios en el visor. En 1-2 minutos sale el botón 🔇 del locutor en el Modo TV.`, '#2ed573');
-        setTimeout(pintarPublicado, 1500);
+        setTimeout(pintarPublicado, 1500); setTimeout(pintarPublicado, 60000); setTimeout(pintarPublicado, 150000); // v311: GitHub tarda 1-2 min en publicarlo
     }
     window.locReintentarSubida = async function () {
         if (trabajando || !ultimoHecho) return;
