@@ -1749,7 +1749,7 @@
             <div id="statsTable"></div>
         </div>
     </div>
-    <footer>HERGAR F11 · Reglamento 70 Minutos<br><span style="font-size:9px;opacity:0.6;">© Javi García Blanco · CC BY-NC-SA 4.0 · Hergar Fut11 v309</span></footer>
+    <footer>HERGAR F11 · Reglamento 70 Minutos<br><span style="font-size:9px;opacity:0.6;">© Javi García Blanco · CC BY-NC-SA 4.0 · Hergar Fut11 v310</span></footer>
 </div>
 
 <!-- MODAL DE TEMPORADA CON COMPARATIVA -->
@@ -2418,6 +2418,42 @@
     </div></details>
     <details class="aj-sec" id="ajSecVoz"><summary><span class="aj-ic">🎙️</span><span class="aj-tx"><b>Control por voz</b><small>Probar los cascos · apodos de cada niño</small></span></summary><div class="aj-body">
         <div id="ajVozSlot"></div>
+    </div></details>
+    <details class="aj-sec" id="ajSecLocutor"><summary><span class="aj-ic">📺</span><span class="aj-tx"><b>Locutor del Modo TV</b><small>Voz de ElevenLabs · nombres · generar los audios</small></span></summary><div class="aj-body"><!-- v310 -->
+        <style>
+            #ajSecLocutor .loc-lbl { font-size:10.5px; color:#94a3b8; display:block; margin-top:10px; }
+            #ajSecLocutor input, #ajSecLocutor select { width:100%; min-height:40px; box-sizing:border-box; padding:0 10px; border-radius:8px; border:1px solid rgba(255,255,255,0.12); background:rgba(0,0,0,0.3); color:#e2e8f0; font-size:13px; margin-top:4px; }
+            #ajSecLocutor .loc-fila { display:flex; align-items:center; gap:8px; padding:4px 0; border-top:1px solid rgba(255,255,255,.05); }
+            #ajSecLocutor .loc-izq { width:46%; flex-shrink:0; font-size:12px; color:#e2e8f0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+            #ajSecLocutor .loc-izq b { color:#f5a623; font-family:'Montserrat',sans-serif; margin-right:4px; }
+            #ajSecLocutor .loc-fila input { margin-top:0; min-height:36px; }
+            #ajSecLocutor .loc-sub { font-size:10px; color:#64748b; font-weight:700; letter-spacing:1px; margin:12px 0 4px; text-transform:uppercase; }
+            #ajSecLocutor .loc-btn { width:100%; margin-top:10px; min-height:46px; border-radius:12px; border:none; font-weight:800; font-size:13px; color:#fff; background:linear-gradient(135deg,#b41438,#e0405f); }
+            #ajSecLocutor .loc-btn.sec { background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.15); }
+            #ajSecLocutor .loc-btn:disabled { opacity:.5; }
+            #ajSecLocutor .loc-nota { font-size:11px; line-height:1.45; color:#94a3b8; margin-top:6px; }
+        </style>
+        <div class="loc-nota" style="margin-top:0; color:#cbd5e1;">Narración hablada opcional en el Modo TV del visor: cada familia la enciende en su móvil (viene apagada). La voz se graba una vez aquí con ElevenLabs y se sube al GitHub del visor con el token de los vídeos.</div>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:10px;"><span class="loc-lbl" style="margin:0;">Clave de ElevenLabs (API key)</span><span id="locClaveChip" style="font-size:10.5px; font-weight:700; color:#94a3b8;"></span></div>
+        <div style="display:flex; gap:6px;"><input id="locClave" type="password" placeholder="sk_..." autocomplete="off"><button type="button" onclick="locGuardarClave()" style="flex-shrink:0; margin-top:4px; min-height:40px; padding:0 12px; border-radius:8px; border:none; background:linear-gradient(135deg,#8e44ad,#6c3483); color:#fff; font-weight:800; font-size:11px;">💾 GUARDAR</button></div>
+        <label class="loc-lbl" for="locVoz">Voz</label>
+        <select id="locVoz" onchange="locElegirVoz()"><option value="">— Guarda antes la clave —</option></select>
+        <details style="margin-top:6px;"><summary style="font-size:11px; color:#94a3b8;">¿No sale tu voz? Pega su ID</summary><div style="display:flex; gap:6px;"><input id="locVozId" placeholder="ID de la voz"><button type="button" onclick="locVozManual()" style="flex-shrink:0; margin-top:4px; min-height:40px; padding:0 12px; border-radius:8px; border:1px solid rgba(255,255,255,.15); background:rgba(255,255,255,.07); color:#fff; font-weight:700; font-size:11px;">Usar</button></div></details>
+        <label class="loc-lbl" for="locModelo">Modelo de voz</label>
+        <select id="locModelo" onchange="locElegirModelo()"><option value="">—</option></select>
+        <div id="locCreditos" class="loc-nota"></div>
+        <div class="loc-sub">Cómo dice cada nombre</div>
+        <div class="loc-nota" style="margin-top:0;">En blanco = el nombre de siempre. Escríbelo como suena si la voz lo pronuncia raro (p. ej. «Yago» en vez de «Iago»).</div>
+        <div id="locNombres"></div>
+        <div id="locResumen" class="loc-nota"></div>
+        <button type="button" class="loc-btn" onclick="locGenerar(false)">🎙️ Generar o actualizar los audios</button>
+        <button type="button" class="loc-btn sec" onclick="locProbar()">▶ Escuchar una muestra</button>
+        <button type="button" id="locReintentar" class="loc-btn sec" onclick="locReintentarSubida()" style="display:none;">📤 Reintentar la subida</button>
+        <div id="locProg" style="display:none; margin-top:10px;"><div style="height:8px; border-radius:4px; background:rgba(255,255,255,.08); overflow:hidden;"><div id="locBarra" style="height:100%; width:1%; background:#e0405f; transition:width .3s;"></div></div><div id="locBarraTxt" class="loc-nota"></div></div>
+        <div id="locStatus" class="loc-nota" style="min-height:14px;"></div>
+        <div id="locPublicado" class="loc-nota"></div>
+        <details style="margin-top:8px;"><summary style="font-size:11px; color:#94a3b8;">Volver a grabarlo todo</summary><div class="loc-nota">Solo si cambias de voz o quieres otras versiones de todas las frases. Gasta todos los caracteres otra vez.</div><button type="button" class="loc-btn sec" onclick="locGenerar(true)">🔁 Grabar todo de nuevo</button></details>
+        <div class="loc-nota" style="margin-top:10px;">Plan gratis de ElevenLabs: uso no comercial y con atribución; el visor muestra «Voz: ElevenLabs» en el botón del locutor.</div>
     </div></details>
     <details class="aj-sec" id="ajSecDlgPrueba"><summary><span class="aj-ic">🧪</span><span class="aj-tx"><b>Probar el delegado</b><small>Enlace de prueba · no sale en el visor</small></span></summary><div class="aj-body"><!-- v261 -->
         <div style="font-size:11.5px; line-height:1.5; color:#94a3b8;">Crea un partido de prueba (HERGAR vs PRUEBA) con toda la plantilla disponible y manda el enlace del delegado en modo prueba: se puede apuntar todo, pero el visor de las familias no cambia y no toca el partido real del delegado. Sirve en cualquier momento, aunque no haya convocatoria.</div>
@@ -15663,7 +15699,7 @@ Responde SOLO con este JSON exacto (sin markdown, sin texto fuera del JSON). En 
     // copias/<código>/c0..c4 (se guardan las 5 últimas, rotando). El código es largo y aleatorio: quien no lo
     // tenga no puede leerla. La clave de la IA nunca se sube.
     const NUBE_MAX = 5;
-    const NUBE_CLAVES = ["hergar_F11_playersData", "hergar_F11_state", "hergar_F11_temporada", "hergar_F11_lastOnce", "hergar_F11_amarillasCiclo", "hergarLiga_v1", "hergar_F11_escudos", "hergar_F11_temporadas_archivadas", "hergar_F11_fotos"];
+    const NUBE_CLAVES = ["hergar_F11_locutor", "hergar_F11_playersData", "hergar_F11_state", "hergar_F11_temporada", "hergar_F11_lastOnce", "hergar_F11_amarillasCiclo", "hergarLiga_v1", "hergar_F11_escudos", "hergar_F11_temporadas_archivadas", "hergar_F11_fotos"];
     let nubeTimer = null, nubeSubiendo = false;
     function nubeCodigo() {
         let c = localStorage.getItem('hergar_F11_nubeToken');
@@ -19746,6 +19782,305 @@ ${separador}`;
     recuperarTiempoReal();
     renderPlayers();
 </script>
+<script>
+// ── v310 · 🎙️ LOCUTOR DEL MODO TV (ElevenLabs) ─────────────────────────────────────────────
+// La app graba con la voz de ElevenLabs que elijas todas las frases del locutor (frases de locutor, el nombre de
+// cada niño en varias formas, marcadores, números y equipos de la Liga) y las sube al GitHub del visor en un solo
+// archivo locutor/locutor.mp3 (todos los audios seguidos) + locutor/locutor.json (dónde empieza cada uno y qué dice).
+// El visor los encadena en el Modo TV. Al volver a generar solo se graban los audios nuevos o que cambian.
+// La clave de ElevenLabs se queda solo en este móvil (no va a la copia de la nube); los nombres sí.
+(function () {
+    const LOC_CFG = 'hergar_F11_locutor', LOC_KEY = 'hergar_F11_elKey';
+    const EL = 'https://api.elevenlabs.io/v1';
+    const FMT = 'mp3_44100_64';
+    const $ = id => document.getElementById(id);
+    const esc = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    function cfg() { try { return Object.assign({ voz: '', vozNombre: '', modelo: '', nombres: {}, equipos: {} }, JSON.parse(localStorage.getItem(LOC_CFG) || '{}')); } catch (e) { return { voz: '', vozNombre: '', modelo: '', nombres: {}, equipos: {} }; } }
+    function guardarCfg(c) { localStorage.setItem(LOC_CFG, JSON.stringify(c)); }
+    function clave() { return (localStorage.getItem(LOC_KEY) || '').trim(); }
+    async function el(ruta, op) {
+        const r = await fetch(EL + ruta, Object.assign({}, op || {}, { headers: Object.assign({ 'xi-api-key': clave() }, (op && op.headers) || {}) }));
+        if (!r.ok) {
+            let m = ''; try { const j = await r.json(); m = (j.detail && (j.detail.message || j.detail.status || j.detail)) || ''; } catch (e) {}
+            const err = new Error(r.status === 401 ? 'la clave no es válida o no tiene permiso para esto' : (typeof m === 'string' && m) || 'error ' + r.status);
+            err.status = r.status; throw err;
+        }
+        return r;
+    }
+
+    // ── El banco de frases ──
+    const NUM = ['cero', 'uno', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve', 'diez', 'once', 'doce', 'trece', 'catorce', 'quince', 'dieciséis', 'diecisiete', 'dieciocho', 'diecinueve', 'veinte', 'veintiuno', 'veintidós', 'veintitrés', 'veinticuatro', 'veinticinco', 'veintiséis', 'veintisiete', 'veintiocho', 'veintinueve', 'treinta'];
+    const ORD = ['', 'primero', 'segundo', 'tercero', 'cuarto', 'quinto', 'sexto', 'séptimo', 'octavo', 'noveno', 'décimo', 'undécimo', 'duodécimo'];
+    const PCT = { 0: 'cero', 5: 'cinco', 10: 'diez', 15: 'quince', 20: 'veinte', 25: 'veinticinco', 30: 'treinta', 35: 'treinta y cinco', 40: 'cuarenta', 45: 'cuarenta y cinco', 50: 'cincuenta', 55: 'cincuenta y cinco', 60: 'sesenta', 65: 'sesenta y cinco', 70: 'setenta', 75: 'setenta y cinco', 80: 'ochenta', 85: 'ochenta y cinco', 90: 'noventa', 95: 'noventa y cinco', 100: 'cien' };
+    const FRASES = {
+        hola: ['¡Buenas! Narración activada. ¡Vamos, Hergar!'],
+        golH: ['¡Goooool! ¡Goooool del Hergar!', '¡Goooool del Hergar! ¡Qué golazo!', '¡Gol, gol, gol del Hergar!'],
+        golPen: ['¡Goooool de penalti!', '¡No falla desde los once metros! ¡Goooool!'],
+        propia: ['¡Goooool del Hergar! En propia puerta del rival.', '¡Gol! El rival la mete en su propia portería.'],
+        golR: ['Gol del rival.', 'Marca el rival. Toca reaccionar.', 'Gol en contra. ¡Ánimo, Hergar!'],
+        golRPen: ['Gol del rival de penalti.'],
+        inicio: ['¡Arranca el partido!', '¡Echa a rodar el balón! ¡Empieza el partido!', '¡Comienza el partido! ¡Vamos, Hergar!'],
+        segunda: ['¡Arranca la segunda parte!', '¡Vuelve a rodar el balón! ¡Segunda parte!'],
+        descanso: ['¡Descanso!', 'Final de la primera parte.'],
+        finV: ['¡Final del partido! ¡Victoria del Hergar!', '¡Se acabó! ¡Gana el Hergar!', '¡Pitido final! ¡Tres puntos para el Hergar!'],
+        finE: ['¡Final del partido! Reparto de puntos.', 'Se acabó. Empate.'],
+        finD: ['Final del partido. Hoy no pudo ser.', 'Se acabó. A por el siguiente.'],
+        tiro: ['¡Dispara a puerta!', '¡Remata a puerta!', '¡Lo intenta… a puerta!'],
+        palo: ['¡Al palo! ¡Uy, uy, uy!', '¡El palo! ¡Por muy poco!'],
+        paloR: ['¡Al palo del rival! ¡Qué susto!', '¡Uf! ¡Al palo! ¡Se salva el Hergar!'],
+        paradon: ['¡Paradón!', '¡Qué parada!', '¡Manopla! ¡Qué mano!'],
+        parada: ['Buena parada de…', 'Atrapa el balón…'],
+        penParado: ['¡Para el penalti! ¡Increíble!', '¡Penalti parado! ¡Qué portero!'],
+        penFallo: ['¡No entra el penalti!'],
+        penRFallo: ['¡El rival falla el penalti!'],
+        corner: ['Córner a favor del Hergar.', 'Saque de esquina para el Hergar.'],
+        amarilla: ['Tarjeta amarilla para…', 'Amonestado…'],
+        roja: ['Tarjeta roja para…'],
+        amarillaR: ['Amarilla para el rival.', 'El árbitro amonesta al rival.'],
+        rojaR: ['¡Roja para el rival!'],
+        cambio: ['Cambio en el Hergar.', 'Movimiento en el banquillo.'],
+        record: ['¡Nuevo récord del club!', '¡Atención! ¡Récord del club!'],
+        onfire: ['¡Está on fire!', '¡Está que se sale!'],
+        imparable: ['¡Es imparable!', '¡Nadie le para!'],
+        paseClave: ['¡Qué pase de…', '¡Pasazo de…', '¡Gran pase de…'],
+        paseArea: ['Balón al área de…', 'La pone al área…'],
+        regate: ['¡Qué regate de…', '¡Qué jugada de…', '¡Se marcha en velocidad…'],
+        defensa: ['¡Buena defensa de…', '¡Recupera el balón…', '¡Corta el ataque…'],
+        defClave: ['¡Defensa salvadora de…', '¡Qué corte de…'],
+        falta: ['Falta a favor del Hergar.'],
+        faltaSobre: ['Falta sobre…', 'Le hacen falta a…'],
+        fjR: ['Fuera de juego del rival.', 'Bandera arriba. Fuera de juego del rival.'],
+        tiroFuera: ['Disparo del Hergar que se marcha fuera.', 'Lo intenta el Hergar, pero se va fuera.'],
+        'd.lleva': ['Ya lleva…'],
+        'd.golesTemp': ['goles esta temporada.'],
+        'd.primero': ['¡Es su primer gol de la temporada!'],
+        'd.doblete': ['¡Doblete!'],
+        'd.hat': ['¡Hat-trick!'],
+        'd.poker': ['¡Póker de goles!'],
+        'd.pichichi': ['¡Se pone pichichi del equipo!'],
+        'd.tirosP': ['Tiros a puerta:'],
+        'd.corners': ['Córners:'],
+        'd.opciones': ['Opciones de ganar del Hergar ahora mismo:'],
+        'd.elHergar': ['El Hergar,'],
+        'd.contra': ['se enfrenta al…'],
+        'd.destacado': ['El jugador más destacado del partido:']
+    };
+    const POR_NINO = { gol: N => `¡Gol de ${N}!`, grito: N => `¡${N}!`, nom: N => `${N}.`, asis: N => `Asistencia de ${N}.`, entra: N => `Entra ${N}.`, sale: N => `Sale ${N}.` };
+    function nombreDefecto(p) { return String((p && p.name) || '').trim().split(/\s+/)[0] || ''; }
+    function equipoDefecto(eq) {
+        return String(eq.nombre || eq.abrev || '').replace(/^(C\.D\.F\.|C\.D\.|C\.F\.|D\.)\s*/i, '').replace(/\s*'[A-Z]'\s*$/i, '').replace(/\s+C\.F\.?\s*$/i, '').trim();
+    }
+    function ninos() {
+        try { return Object.values(playersData || {}).filter(p => p && p.id != null && p.name).sort((a, b) => (Number(a.dorsal) || 99) - (Number(b.dorsal) || 99)); } catch (e) { return []; }
+    }
+    function equiposLiga() { try { return (getLiga().equipos || []).filter(e => !e.esHergar); } catch (e) { return []; } }
+    function banco() {
+        const c = cfg(), L = [];
+        Object.entries(FRASES).forEach(([k, vs]) => vs.forEach((t, i) => L.push({ k: vs.length > 1 ? `${k}.${i + 1}` : k, t })));
+        ninos().forEach(p => {
+            const N = (c.nombres[p.id] || nombreDefecto(p)).trim(); if (!N) return;
+            Object.entries(POR_NINO).forEach(([tipo, f]) => L.push({ k: `j.${p.id}.${tipo}`, t: f(N) }));
+        });
+        for (let i = 0; i <= 30; i++) { L.push({ k: 'n.' + i, t: NUM[i] }); L.push({ k: 'na.' + i, t: 'a ' + NUM[i] + '.' }); }
+        for (let i = 0; i <= 15; i++) L.push({ k: 'h.' + i, t: `Hergar ${NUM[i]},` });
+        for (let i = 1; i <= 12; i++) L.push({ k: 'o.' + i, t: ORD[i] + ',' });
+        Object.entries(PCT).forEach(([k, t]) => L.push({ k: 'p.' + k, t: `${t} por ciento.` }));
+        equiposLiga().forEach(eq => { const N = (c.equipos[eq.id] || equipoDefecto(eq)).trim(); if (N) L.push({ k: 'e.' + eq.id, t: N }); });
+        L.push({ k: 'e.rival', t: 'el rival' });
+        return L;
+    }
+
+    // ── GitHub (mismo token y repositorio que los vídeos) ──
+    function urlVisor(ruta) { const [u, r] = ghRepo().split('/'); return `https://${(u || '').toLowerCase()}.github.io/${r}/${ruta}`; }
+    async function ghSha(ruta) {
+        const r = await fetch(`https://api.github.com/repos/${ghRepo()}/contents/${ruta}`, { headers: ghCabeceras(), cache: 'no-store' });
+        if (r.status === 404) return null;
+        if (!r.ok) throw new Error(r.status === 401 ? 'token de GitHub no válido' : 'GitHub: error ' + r.status);
+        return (await r.json()).sha || null;
+    }
+    function aBase64(u8) { let s = ''; const T = 0x8000; for (let i = 0; i < u8.length; i += T) s += String.fromCharCode.apply(null, u8.subarray(i, i + T)); return btoa(s); }
+    async function ghSubir(ruta, u8, msg) {
+        const sha = await ghSha(ruta);
+        const body = { message: msg, content: aBase64(u8) }; if (sha) body.sha = sha;
+        const r = await fetch(`https://api.github.com/repos/${ghRepo()}/contents/${ruta}`, { method: 'PUT', headers: Object.assign({ 'Content-Type': 'application/json' }, ghCabeceras()), body: JSON.stringify(body) });
+        if (!r.ok) { let t = ''; try { t = (await r.json()).message || ''; } catch (e) {} throw new Error(r.status === 401 ? 'token de GitHub no válido' : r.status === 403 || r.status === 404 ? 'el token de GitHub no tiene permiso de escritura' : (t || 'GitHub: error ' + r.status)); }
+    }
+    async function bancoPublicado() {
+        try {
+            const r = await fetch(urlVisor('locutor/locutor.json') + '?t=' + Date.now(), { cache: 'no-store' });
+            if (!r.ok) return null;
+            const man = await r.json();
+            const a = await fetch(urlVisor('locutor/locutor.mp3') + '?v=' + encodeURIComponent(man.fecha || Date.now()), { cache: 'no-store' });
+            if (!a.ok) return null;
+            return { man, buf: new Uint8Array(await a.arrayBuffer()) };
+        } catch (e) { return null; }
+    }
+
+    // ── Pantalla ──
+    let ultimoHecho = null, trabajando = false;
+    function estado(msg, color) { const s = $('locStatus'); if (s) { s.style.color = color || '#cbd5e1'; s.innerHTML = msg; } }
+    function progreso(pct, txt) { const b = $('locBarra'), t = $('locBarraTxt'), w = $('locProg'); if (!w) return; w.style.display = pct == null ? 'none' : 'block'; if (b) b.style.width = Math.max(1, pct || 0) + '%'; if (t) t.textContent = txt || ''; }
+    function pintarNombres() {
+        const c = cfg(), box = $('locNombres'); if (!box) return;
+        const fila = (tipo, id, izq, val, ph) => `<div class="loc-fila"><span class="loc-izq">${izq}</span><input data-t="${tipo}" data-id="${esc(id)}" value="${esc(val)}" placeholder="${esc(ph)}" maxlength="30" aria-label="Cómo lo dice el locutor: ${esc(ph)}"></div>`;
+        box.innerHTML = '<div class="loc-sub">Niños</div>' + ninos().map(p => fila('n', p.id, `<b>${esc(p.dorsal ?? '')}</b> ${esc(p.name)}`, c.nombres[p.id] || '', nombreDefecto(p))).join('')
+            + '<div class="loc-sub">Equipos de la Liga</div>' + equiposLiga().map(eq => fila('e', eq.id, esc(eq.abrev || eq.nombre), c.equipos[eq.id] || '', equipoDefecto(eq))).join('');
+        box.querySelectorAll('input').forEach(i => i.onchange = () => {
+            const c2 = cfg(), dest = i.dataset.t === 'n' ? c2.nombres : c2.equipos, v = i.value.trim();
+            if (v) dest[i.dataset.id] = v; else delete dest[i.dataset.id];
+            guardarCfg(c2); pintarResumen();
+        });
+    }
+    function pintarResumen() {
+        const r = $('locResumen'); if (!r) return;
+        const L = banco(), car = L.reduce((s, x) => s + x.t.length, 0);
+        r.textContent = `El banco completo son ${L.length} audios (unos ${car.toLocaleString('es-ES')} caracteres). Al actualizar solo se graban los nuevos o los que cambian.`;
+    }
+    async function cargarVocesYModelos() {
+        const c = cfg(), sv = $('locVoz'), sm = $('locModelo');
+        if (!clave()) { estado('Pega tu clave de ElevenLabs y pulsa Guardar.', '#f5a623'); return; }
+        estado('Buscando tus voces…', '#94a3b8');
+        try {
+            const vs = ((await (await el('/voices')).json()).voices || []).sort((a, b) => (a.category === 'premade') - (b.category === 'premade') || String(a.name).localeCompare(b.name));
+            sv.innerHTML = '<option value="">— Elige la voz —</option>' + vs.map(v => `<option value="${esc(v.voice_id)}"${v.voice_id === c.voz ? ' selected' : ''}>${esc(v.name)}${v.category === 'premade' ? ' (de ElevenLabs)' : ''}</option>`).join('');
+            if (!c.voz) { const h = vs.find(v => /hergar|comentarista|locutor/i.test(v.name)); if (h) { sv.value = h.voice_id; c.voz = h.voice_id; c.vozNombre = h.name; guardarCfg(c); } }
+        } catch (e) { sv.innerHTML = '<option value="">(no se pudieron leer las voces)</option>'; estado('No pude leer tus voces: ' + esc(e.message) + '. Puedes pegar abajo el ID de la voz (ElevenLabs → Voices → ⋯ → Copy voice ID).', '#f5a623'); }
+        try {
+            const ms = (await (await el('/models')).json()).filter(m => m.can_do_text_to_speech !== false && (!m.languages || m.languages.some(l => /^es/i.test(l.language_id || ''))));
+            const pref = ms.find(m => m.model_id === c.modelo) || ms.find(m => /v4/i.test(m.model_id)) || ms.find(m => /multilingual_v2/.test(m.model_id)) || ms[0];
+            sm.innerHTML = ms.map(m => `<option value="${esc(m.model_id)}"${pref && m.model_id === pref.model_id ? ' selected' : ''}>${esc(m.name || m.model_id)}</option>`).join('');
+            if (pref && c.modelo !== pref.model_id) { c.modelo = pref.model_id; guardarCfg(c); }
+        } catch (e) { sm.innerHTML = '<option value="eleven_multilingual_v2">Eleven Multilingual v2</option>'; if (!c.modelo) { c.modelo = 'eleven_multilingual_v2'; guardarCfg(c); } }
+        await pintarCreditos();
+    }
+    async function pintarCreditos() {
+        const t = $('locCreditos'); if (!t) return;
+        try {
+            const s = await (await el('/user/subscription')).json();
+            const quedan = Math.max(0, (s.character_limit || 0) - (s.character_count || 0));
+            const fecha = s.next_character_count_reset_unix ? new Date(s.next_character_count_reset_unix * 1000).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }) : '';
+            t.textContent = `Te quedan ${quedan.toLocaleString('es-ES')} de ${(s.character_limit || 0).toLocaleString('es-ES')} caracteres este mes${fecha ? ` (se renuevan el ${fecha})` : ''}.`;
+            t.dataset.quedan = quedan;
+            estado('✓ Conectado a ElevenLabs.', '#2ed573');
+        } catch (e) { t.textContent = ''; delete t.dataset.quedan; estado('✓ Clave guardada (no pude leer los caracteres que te quedan; no pasa nada).', '#2ed573'); }
+    }
+    async function pintarPublicado() {
+        const t = $('locPublicado'); if (!t) return;
+        try {
+            const r = await fetch(urlVisor('locutor/locutor.json') + '?t=' + Date.now(), { cache: 'no-store' });
+            if (!r.ok) { t.textContent = 'Todavía no hay audios en el visor: el botón del locutor no sale hasta que los generes.'; return; }
+            const m = await r.json();
+            t.textContent = `En el visor: ${Object.keys(m.clips || {}).length} audios · voz ${m.vozNombre || '—'} · ${m.fecha ? new Date(m.fecha).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''}`;
+        } catch (e) { t.textContent = ''; }
+    }
+    window.locAbrirAjustes = function () { const ch = $('locClaveChip'); if (ch) { ch.textContent = clave() ? '✓ clave guardada' : 'sin clave'; ch.style.color = clave() ? '#2ed573' : '#f5a623'; } pintarNombres(); pintarResumen(); pintarPublicado(); if (clave()) cargarVocesYModelos(); else estado('Pega tu clave de ElevenLabs y pulsa Guardar.', '#f5a623'); };
+    window.locGuardarClave = async function () {
+        const i = $('locClave'), v = i.value.trim();
+        if (v) localStorage.setItem(LOC_KEY, v);
+        i.value = '';
+        $('locClaveChip').textContent = clave() ? '✓ clave guardada' : 'sin clave';
+        await cargarVocesYModelos();
+    };
+    window.locElegirVoz = function () {
+        const s = $('locVoz'), c = cfg();
+        c.voz = s.value; c.vozNombre = s.value ? s.options[s.selectedIndex].text.replace(/ \(de ElevenLabs\)$/, '') : '';
+        guardarCfg(c);
+    };
+    window.locElegirModelo = function () { const c = cfg(); c.modelo = $('locModelo').value; guardarCfg(c); };
+    window.locVozManual = function () {
+        const v = $('locVozId').value.trim(); if (!v) return;
+        const c = cfg(); c.voz = v; c.vozNombre = c.vozNombre || 'mi voz'; guardarCfg(c);
+        estado('✓ ID de la voz guardado.', '#2ed573');
+    };
+    async function grabar(texto, c) {
+        for (let intento = 0; intento < 4; intento++) {
+            try {
+                const r = await el(`/text-to-speech/${encodeURIComponent(c.voz)}?output_format=${FMT}`, {
+                    method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'audio/mpeg' },
+                    body: JSON.stringify({ text: texto, model_id: c.modelo || 'eleven_multilingual_v2', voice_settings: { stability: 0.5, similarity_boost: 0.75 } })
+                });
+                return new Uint8Array(await r.arrayBuffer());
+            } catch (e) {
+                if (e.status === 429 || e.status >= 500) { await new Promise(ok => setTimeout(ok, 2500 * (intento + 1))); continue; }
+                throw e;
+            }
+        }
+        throw new Error('ElevenLabs está saturado; vuelve a intentarlo en un rato');
+    }
+    window.locGenerar = async function (todo) {
+        if (trabajando) return;
+        const c = cfg();
+        if (!clave()) { estado('Falta la clave de ElevenLabs.', '#ff6b7a'); return; }
+        if (!c.voz) { estado('Elige antes la voz.', '#ff6b7a'); return; }
+        if (!ghToken()) { estado('Falta el token de GitHub (Claves y conexiones), el mismo de los vídeos.', '#ff6b7a'); return; }
+        trabajando = true; const btns = document.querySelectorAll('.loc-btn'); btns.forEach(b => b.disabled = true);
+        try {
+            estado('Mirando lo que ya está en el visor…', '#94a3b8'); progreso(0, '');
+            const L = banco(), prev = todo ? null : await bancoPublicado();
+            const misma = prev && prev.man.voz === c.voz && prev.man.modelo === c.modelo;
+            const viejo = (k, t) => { const x = misma && prev.man.clips[k]; return x && x.t === t ? prev.buf.subarray(x.o, x.o + x.l) : null; };
+            const falta = L.filter(x => !viejo(x.k, x.t));
+            const car = falta.reduce((s, x) => s + x.t.length, 0);
+            if (!falta.length && prev) { estado('✓ Ya está todo grabado y en el visor. No hace falta generar nada.', '#2ed573'); progreso(null); return; }
+            const quedan = Number(($('locCreditos') || {}).dataset ? $('locCreditos').dataset.quedan : NaN);
+            if (!isNaN(quedan) && car > quedan) { estado(`❌ Hacen falta unos ${car.toLocaleString('es-ES')} caracteres y te quedan ${quedan.toLocaleString('es-ES')} este mes.`, '#ff6b7a'); progreso(null); return; }
+            if (!confirm(`Se van a grabar ${falta.length} audios con la voz «${c.vozNombre || c.voz}» (unos ${car.toLocaleString('es-ES')} caracteres de ElevenLabs)${prev && misma ? ` y se reaprovechan ${L.length - falta.length}` : ''}.\n\nTarda unos minutos: no cierres la app. ¿Seguir?`)) { estado(''); progreso(null); return; }
+            const nuevos = {};
+            for (let i = 0; i < falta.length; i++) {
+                progreso(i / falta.length * 92, `🎙️ Grabando ${i + 1} de ${falta.length}: «${falta[i].t}»`);
+                nuevos[falta[i].k] = await grabar(falta[i].t, c);
+            }
+            progreso(94, 'Juntando los audios…');
+            const partes = [], clips = {}; let o = 0;
+            L.forEach(x => { const u = nuevos[x.k] || viejo(x.k, x.t); if (!u) return; clips[x.k] = { o, l: u.length, t: x.t }; partes.push(u); o += u.length; });
+            const todoU8 = new Uint8Array(o); let p = 0; partes.forEach(u => { todoU8.set(u, p); p += u.length; });
+            const man = { v: 1, fecha: Date.now(), voz: c.voz, vozNombre: c.vozNombre, modelo: c.modelo, fmt: FMT, clips };
+            ultimoHecho = { mp3: todoU8, man };
+            await subirHecho();
+        } catch (e) {
+            estado('❌ ' + esc(e.message || e) + (ultimoHecho ? ' · Lo grabado se conserva: pulsa «Reintentar la subida».' : ''), '#ff6b7a');
+            progreso(null);
+            const rb = $('locReintentar'); if (rb && ultimoHecho) rb.style.display = '';
+        } finally { trabajando = false; btns.forEach(b => b.disabled = false); pintarCreditos(); }
+    };
+    async function subirHecho() {
+        const h = ultimoHecho; if (!h) return;
+        progreso(96, `📤 Subiendo al visor (${(h.mp3.length / 1048576).toFixed(1).replace('.', ',')} MB)…`);
+        await ghSubir('locutor/locutor.mp3', h.mp3, 'Locutor: audios');
+        await ghSubir('locutor/locutor.json', new TextEncoder().encode(JSON.stringify(h.man)), 'Locutor: índice');
+        progreso(null);
+        const rb = $('locReintentar'); if (rb) rb.style.display = 'none';
+        estado(`✅ ${Object.keys(h.man.clips).length} audios en el visor. En 1-2 minutos sale el botón 🔇 del locutor en el Modo TV.`, '#2ed573');
+        setTimeout(pintarPublicado, 1500);
+    }
+    window.locReintentarSubida = async function () {
+        if (trabajando || !ultimoHecho) return;
+        trabajando = true;
+        try { await subirHecho(); } catch (e) { estado('❌ ' + esc(e.message || e), '#ff6b7a'); progreso(null); } finally { trabajando = false; }
+    };
+    // ▶ Muestra: gol + primer niño + marcador, con lo que hay en el visor (o lo recién grabado)
+    let ctx = null;
+    window.locProbar = async function () {
+        try {
+            const h = ultimoHecho ? { man: ultimoHecho.man, buf: ultimoHecho.mp3 } : await bancoPublicado();
+            if (!h) { estado('Todavía no hay audios: genera antes el banco.', '#f5a623'); return; }
+            ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state === 'suspended') await ctx.resume();
+            const n = ninos().find(p => h.man.clips[`j.${p.id}.gol`]);
+            const eq = Object.keys(h.man.clips).find(k => /^e\./.test(k) && k !== 'e.rival') || 'e.rival';
+            const ks = ['golH.1', n ? `j.${n.id}.gol` : null, n ? `j.${n.id}.asis` : null, 'h.2', eq, 'n.1'].filter(k => k && h.man.clips[k]);
+            let t = ctx.currentTime + 0.05;
+            for (const k of ks) {
+                const c = h.man.clips[k], b = await ctx.decodeAudioData(h.buf.slice(c.o, c.o + c.l).buffer);
+                const d = b.getChannelData(0); let a = 0, z = d.length - 1; while (a < z && Math.abs(d[a]) < 0.012) a++; while (z > a && Math.abs(d[z]) < 0.012) z--;
+                const s = ctx.createBufferSource(); s.buffer = b; s.connect(ctx.destination); const ini = a / b.sampleRate, dur = (z - a) / b.sampleRate + 0.06;
+                s.start(t, ini, dur); t += dur + 0.12;
+            }
+        } catch (e) { estado('❌ No se pudo reproducir: ' + esc(e.message || e), '#ff6b7a'); }
+    };
+    document.addEventListener('toggle', e => { if (e.target && e.target.id === 'ajSecLocutor' && e.target.open) window.locAbrirAjustes(); }, true);
+})();
+</script>
+
 <!-- ── M20B · BARRA DE PESTAÑAS FIJA (Partido / En vivo / Temporada / Más) ── -->
 <div class="bottom-tabbar">
     <button id="tabPartidoBtn" class="bottom-tab active"><span class="ic">🏟️</span>Partido</button>
