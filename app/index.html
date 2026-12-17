@@ -1749,7 +1749,7 @@
             <div id="statsTable"></div>
         </div>
     </div>
-    <footer>HERGAR F11 · Reglamento 70 Minutos<br><span style="font-size:9px;opacity:0.6;">© Javi García Blanco · CC BY-NC-SA 4.0 · Hergar Fut11 v311</span></footer>
+    <footer>HERGAR F11 · Reglamento 70 Minutos<br><span style="font-size:9px;opacity:0.6;">© Javi García Blanco · CC BY-NC-SA 4.0 · Hergar Fut11 v312</span></footer>
 </div>
 
 <!-- MODAL DE TEMPORADA CON COMPARATIVA -->
@@ -27372,6 +27372,94 @@ window.corregirPartido = function (que, i) {
         item.innerHTML = on ? '<span class="ic">🧪</span>Salir del partido de prueba' : '<span class="ic">🧪</span>Partido de prueba';
     }
     pintar();
+})();
+</script>
+<!-- v312 · 🧠 Trivial del parón: ver quién juega, abrir/cerrar el ranking del visor y cambiar u ocultar nombres -->
+<style>
+    #tqAppModal { display:none; position:fixed; inset:0; z-index:9600; background:#0a0e14; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
+    #tqAppModal .w { max-width:560px; margin:0 auto; padding:14px 14px calc(30px + env(safe-area-inset-bottom)); color:#e2e8f0; font-family:'Inter',sans-serif; }
+    #tqAppModal .cab { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px; }
+    #tqAppModal .cab b { font-family:'Montserrat',sans-serif; font-weight:900; font-size:18px; color:#fff; }
+    #tqAppModal .x { min-width:44px; min-height:44px; border:0; border-radius:12px; background:#1e293b; color:#fff; font-size:18px; }
+    #tqAppModal .cd { background:#111827; border:1px solid rgba(255,255,255,.1); border-radius:16px; padding:14px; margin-bottom:12px; }
+    #tqAppModal .kp { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+    #tqAppModal .kp div { background:#0a0e14; border-radius:12px; padding:10px 6px; text-align:center; font-size:11.5px; color:#94a3b8; }
+    #tqAppModal .kp b { display:block; font-family:'Montserrat',sans-serif; font-weight:900; font-size:22px; color:#fff; }
+    #tqAppModal .ab { width:100%; min-height:50px; border:0; border-radius:12px; font-family:'Montserrat',sans-serif; font-weight:900; font-size:15px; color:#fff; background:#16a34a; margin-top:12px; }
+    #tqAppModal .ab.cerrar { background:#475569; }
+    #tqAppModal .s { font-size:12.5px; color:#94a3b8; margin:8px 0 0; }
+    #tqAppModal .jr { display:flex; align-items:center; gap:8px; padding:9px 0; border-bottom:1px solid rgba(255,255,255,.07); }
+    #tqAppModal .jr .nm { flex:1; min-width:0; font-weight:700; font-size:14px; color:#fff; overflow-wrap:anywhere; }
+    #tqAppModal .jr .nm small { display:block; font-weight:400; font-size:11.5px; color:#94a3b8; }
+    #tqAppModal .jr.oc .nm { color:#64748b; text-decoration:line-through; }
+    #tqAppModal .jr button { flex:none; min-height:38px; border-radius:10px; border:1px solid rgba(255,255,255,.15); background:#1e293b; color:#fff; padding:0 10px; font-size:12px; }
+    #tqAppModal .jr input { flex:1; min-width:0; min-height:40px; border-radius:10px; border:1px solid rgba(255,255,255,.2); background:#0a0e14; color:#fff; font-size:16px; padding:0 10px; }
+    #tqAppModal pre { margin:8px 0 0; padding:10px; border-radius:10px; background:#0a0e14; border:1px solid rgba(255,255,255,.12); color:#e2e8f0; font-family:monospace; font-size:11.5px; white-space:pre; overflow-x:auto; }
+</style>
+<div id="tqAppModal" role="dialog" aria-label="Trivial del parón"><div class="w" id="tqAppW"></div></div>
+<script>
+(function () {
+    const SECRET = (typeof HERGAR_LIVE_SECRET !== 'undefined') ? HERGAR_LIVE_SECRET : 'KIWIVERDE';
+    const REGLAS = '"trivial": {\n  ".read": true,\n  "j": { "$id": { ".write": true } },\n  "cfg": { ".write": "newData.child(\'secret\').val() === \'' + SECRET + '\'" }\n}';
+    const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const pl = (n, a, b) => `${n} ${n === 1 ? a : b}`;
+    const hoyK = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+    const toast = (t) => { try { if (typeof mostrarToast === 'function') return mostrarToast(t); } catch (e) {} };
+    let T = null, err = '', editando = null, cargando = false;
+    async function cargar() {
+        cargando = true; pintar();
+        try { const r = await window.__hergarFirebaseGet('trivial'); if (!r.ok) { err = r.error || 'Sin permiso'; T = null; } else { err = ''; T = r.val || {}; } }
+        catch (e) { err = String(e && e.message || e); T = null; }
+        cargando = false; pintar();
+    }
+    function cfg() { const c = (T && T.cfg) || {}; return { abierto: !!c.abierto, nom: Object.assign({}, c.nom || {}), oc: Object.assign({}, c.oc || {}) }; }
+    async function guardarCfg(c) {
+        const r = await window.__hergarFirebaseSet('trivial/cfg', { secret: SECRET, abierto: !!c.abierto, nom: c.nom, oc: c.oc, t: Date.now() });
+        if (r && r.ok) { T = T || {}; T.cfg = c; toast('✓ Guardado en el visor'); } else { toast('No se ha podido guardar: falta la regla en Firebase'); err = (r && r.error) || 'Sin permiso'; }
+        pintar();
+    }
+    function gente() {
+        const J = (T && T.j) || {}; const ps = {}; Object.values(J).forEach(x => { if (x && x.p) ps[x.p] = (ps[x.p] || 0) + 1; });
+        const p = Object.keys(ps).sort().pop(); const hk = hoyK();
+        return { p, L: Object.entries(J).filter(([id, x]) => x && x.p === p).map(([id, x]) => { const d = x.d || {}; const dias = Object.keys(d).filter(k => d[k] && Array.isArray(d[k].r)).length; let ac = 0; Object.values(d).forEach(y => (y && y.r || []).forEach(v => { if (v) ac++; })); return { id, n: x.n || '¿?', eq: x.eq === 'j' ? 'j' : 'a', rk: x.rk !== false, dias, hoy: !!(d[hk] && d[hk].r), pct: dias ? Math.round(ac / (dias * 3) * 100) : 0 }; }).sort((a, b) => b.dias - a.dias || a.n.localeCompare(b.n, 'es')) };
+    }
+    function pintar() {
+        const w = document.getElementById('tqAppW'); if (!w) return;
+        let h = '<div class="cab"><b>🧠 Trivial del parón</b><button type="button" class="x" onclick="tqAppCerrar()" aria-label="Cerrar">✕</button></div>';
+        if (cargando && !T) { w.innerHTML = h + '<div class="cd">Cargando…</div>'; return; }
+        if (err) {
+            w.innerHTML = h + `<div class="cd"><b style="color:#fff;">Falta un permiso en Firebase</b><p class="s">Para que el visor pueda guardar los resultados del Trivial y tú abrir el ranking, añade este bloque en Firebase → Realtime Database → Reglas, junto al de «visitas» (con una coma entre los dos), y pulsa Publicar:</p><pre>${esc(REGLAS)}</pre><button type="button" class="ab" style="background:#1e293b;" onclick="tqAppCopiar(this)">Copiar el bloque</button><p class="s">Error: ${esc(err)}</p><button type="button" class="ab" onclick="tqAppCargar()">Volver a comprobar</button></div>`;
+            return;
+        }
+        const c = cfg(), G = gente(), jug = G.L.length, hoy = G.L.filter(g => g.hoy).length, nj = G.L.filter(g => g.eq === 'j').length;
+        h += `<div class="cd"><div class="kp"><div><b>${jug}</b>juegan</div><div><b>${hoy}</b>han jugado hoy</div><div><b>${nj} / ${jug - nj}</b>⚽ / 📣</div></div>
+            <button type="button" class="ab${c.abierto ? ' cerrar' : ''}" onclick="tqAppRanking()">${c.abierto ? '🔒 Cerrar el ranking' : '🏆 Abrir el ranking'}</button>
+            <p class="s">${c.abierto ? 'El ranking se ve en el visor de todos. Si lo cierras, desaparece sin avisar.' : 'Cerrado: en el visor no sale nada del ranking. El duelo de equipos y el dato del Trivial sí salen.'}</p></div>`;
+        h += `<div class="cd"><b style="color:#fff;">Quién juega ${G.p ? `<small style="color:#94a3b8; font-weight:400;">(parón desde el ${esc(G.p.split('-').reverse().slice(0, 2).join('/'))})</small>` : ''}</b>
+            ${G.L.length ? G.L.map(g => editando === g.id ? `<div class="jr"><input id="tqAppNom" maxlength="16" value="${esc(c.nom[g.id] || g.n)}"><button type="button" onclick="tqAppNomOk('${esc(g.id)}')">Guardar</button></div>`
+              : `<div class="jr${c.oc[g.id] ? ' oc' : ''}"><span class="nm">${esc(c.nom[g.id] || g.n)}<small>${g.eq === 'j' ? '⚽ Jugador' : '📣 Afición'} · ${pl(g.dias, 'día', 'días')} · ${g.pct} %${c.nom[g.id] ? ` · antes «${esc(g.n)}»` : ''}${g.rk ? '' : ' · no quiere salir'}</small></span><button type="button" onclick="tqAppNom('${esc(g.id)}')">✏️ Nombre</button><button type="button" onclick="tqAppOc('${esc(g.id)}')">${c.oc[g.id] ? 'Mostrar' : 'Ocultar'}</button></div>`).join('') : '<p class="s">Aún no ha jugado nadie en este parón.</p>'}
+            <p class="s">«Ocultar» lo quita del ranking (sigue jugando y sumando al duelo de su equipo).</p></div>`;
+        h += `<div class="cd"><button type="button" class="ab" style="background:#1e293b; margin-top:0;" onclick="tqAppCargar()">↻ Actualizar</button></div>`;
+        w.innerHTML = h;
+        const i = document.getElementById('tqAppNom'); if (i) { i.focus(); i.select(); }
+    }
+    window.tqAppAbrir = function () { try { cerrarMasSheet(); } catch (e) {} const m = document.getElementById('tqAppModal'); m.style.display = 'block'; m.scrollTop = 0; editando = null; cargar(); };
+    window.tqAppCerrar = function () { document.getElementById('tqAppModal').style.display = 'none'; };
+    window.tqAppCargar = cargar;
+    window.tqAppRanking = function () { const c = cfg(); c.abierto = !c.abierto; guardarCfg(c); };
+    window.tqAppNom = function (id) { editando = id; pintar(); };
+    window.tqAppNomOk = function (id) { const v = (document.getElementById('tqAppNom') || {}).value; const c = cfg(); const orig = (((T || {}).j || {})[id] || {}).n; if (v && v.trim() && v.trim() !== orig) c.nom[id] = v.trim().slice(0, 16); else delete c.nom[id]; editando = null; guardarCfg(c); };
+    window.tqAppOc = function (id) { const c = cfg(); if (c.oc[id]) delete c.oc[id]; else c.oc[id] = true; guardarCfg(c); };
+    window.tqAppCopiar = function (b) { try { navigator.clipboard.writeText(REGLAS).then(() => { b.textContent = '✓ Copiado'; }, () => { b.textContent = 'Mantén pulsado el texto para copiarlo'; }); } catch (e) {} };
+    // entrada en el menú Más, en «Visor y familias»
+    function meter() {
+        const sheet = document.getElementById('masSheet'); if (!sheet || document.getElementById('masTrivialBtn')) return;
+        const b = document.createElement('button'); b.className = 'mas-item'; b.id = 'masTrivialBtn'; b.innerHTML = '<span class="ic">🧠</span>Trivial del parón'; b.onclick = () => window.tqAppAbrir();
+        const ref = document.getElementById('masPremiosBtn') || document.getElementById('masVisitasBtn');
+        if (ref && ref.parentNode === sheet) ref.insertAdjacentElement('afterend', b); else { const g = document.getElementById('masGrpApp'); if (g) g.insertAdjacentElement('beforebegin', b); else sheet.appendChild(b); }
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(meter, 300)); else setTimeout(meter, 300);
+    setTimeout(meter, 2500);
 })();
 </script>
 </body>
