@@ -1749,7 +1749,7 @@
             <div id="statsTable"></div>
         </div>
     </div>
-    <footer>HERGAR F11 · Reglamento 70 Minutos<br><span style="font-size:9px;opacity:0.6;">© Javi García Blanco · CC BY-NC-SA 4.0 · Hergar Fut11 v313</span></footer>
+    <footer>HERGAR F11 · Reglamento 70 Minutos<br><span style="font-size:9px;opacity:0.6;">© Javi García Blanco · CC BY-NC-SA 4.0 · Hergar Fut11 v314</span></footer>
 </div>
 
 <!-- MODAL DE TEMPORADA CON COMPARATIVA -->
@@ -13849,6 +13849,9 @@ Responde SOLO con este JSON exacto (sin markdown, sin texto fuera del JSON). En 
             <div class="rv-row"><button class="rv-cancel" onclick="rvCerrarHoja()">Cancelar</button><button class="rv-ok" onclick="rvPsAplicar()">Pasar</button></div>`);
     }
     window.rvAbrirPasar = function () {
+        // v314: solo una vez por revisión; si se repite, los cambios añadidos se mezclaban entre sí
+        const ya = rv.lista.find(e => e.ps && !e.borrado);
+        if (ya) { alert(`Ya has pasado lo de ${rvNom(ya.s)} a ${rvNom(ya.e)} desde el ${Math.floor(ya.t / 60)}'.\n\nSi quieres repetirlo, cierra la revisión con la ✕ sin guardar y vuelve a abrirla.`); return; }
         const fin2 = rv.D.fin2 != null ? rv.D.fin2 : 4200;
         rvPs = { m: Math.max(0, Math.floor(fin2 / 60 / 2)), de: null, a: null };
         rvPsPintar();
@@ -13862,13 +13865,13 @@ Responde SOLO con este JSON exacto (sin markdown, sin texto fuera del JSON). En 
         const M = rvPsMomento(rvPs.m), de = String(rvPs.de), a = Number(rvPs.a);
         // lo de después del minuto: del uno al otro
         rv.lista.forEach(e => {
-            if (e.borrado || !(e.p > M.p || (e.p === M.p && e.t >= M.t))) return;
+            if (e.borrado || e.ps || !(e.p > M.p || (e.p === M.p && e.t >= M.t))) return;
             let cambia = false;
             ['j', 'a', 's', 'x'].forEach(c => { if (e[c] != null && String(e[c]) === de) { e[c] = a; cambia = true; } });
             if (cambia && !e.nuevo) e.editado = true;
         });
         // el cambio, justo al empezar ese minuto (antes que lo apuntado en él)
-        rv.lista.push({ uid: rv.uid++, n: -1, k: 'sub', p: M.p, t: M.t, s: Number(rvPs.de), e: a, nuevo: true });
+        rv.lista.push({ uid: rv.uid++, n: -1, k: 'sub', p: M.p, t: M.t, s: Number(rvPs.de), e: a, nuevo: true, ps: true });
         rvPs = null;
         rvCerrarHoja(); rvPintar();
     };
@@ -27428,6 +27431,7 @@ window.corregirPartido = function (que, i) {
     pintar();
 })();
 </script>
+<!-- v314 · 🔁 «Pasar a otro niño» solo una vez por revisión (repetirlo mezclaba los cambios añadidos) -->
 <!-- v313 · 🔁 Revisar apuntes también en tus partidos + pasar lo de un niño a otro desde un minuto -->
 <!-- v312 · 🧠 Trivial del parón: ver quién juega, abrir/cerrar el ranking del visor y cambiar u ocultar nombres -->
 <style>
