@@ -1749,7 +1749,7 @@
             <div id="statsTable"></div>
         </div>
     </div>
-    <footer>HERGAR F11 · Reglamento 70 Minutos<br><span style="font-size:9px;opacity:0.6;">© Javi García Blanco · CC BY-NC-SA 4.0 · Hergar Fut11 v312</span></footer>
+    <footer>HERGAR F11 · Reglamento 70 Minutos<br><span style="font-size:9px;opacity:0.6;">© Javi García Blanco · CC BY-NC-SA 4.0 · Hergar Fut11 v313</span></footer>
 </div>
 
 <!-- MODAL DE TEMPORADA CON COMPARATIVA -->
@@ -13245,7 +13245,7 @@ Responde SOLO con este JSON exacto (sin markdown, sin texto fuera del JSON). En 
             if (rvNorm(st.rivalName) !== rvNorm(P.rival)) return null;
             if (Number(st.goalsLocal) !== Number(P.golesLocal) || Number(st.goalsRival) !== Number(P.golesRival)) return null;
             const tl = st.substitutionTimeline || [];
-            if (!tl.some(l => String(l).includes('📲 Partido apuntado por el delegado'))) return null;
+            // v313: también tus partidos (no solo los del delegado), mientras sigan en la pantalla de partido
             return st;
         } catch (e) { return null; }
     }
@@ -13663,6 +13663,7 @@ Responde SOLO con este JSON exacto (sin markdown, sin texto fuera del JSON). En 
             <div style="font-size:11px; color:#94a3b8; text-align:center;">📲 ${rv.D.fuente === 'cronologia' ? 'Rehecho desde la cronología del partido' : 'Apuntado por el delegado'} · ${rvEsc(P.fecha)}</div>
             <div style="font-size:11px; color:#94a3b8; line-height:1.45; text-align:center; margin-top:6px;">Toca un suceso para corregir el minuto, el niño o borrarlo. No se cambia nada hasta pulsar el botón de abajo.</div></div>
             <div class="rv-card" style="padding-top:2px;">${h}
+            <button class="rv-add" onclick="rvAbrirPasar()" style="border-color:rgba(245,166,35,0.55); color:#f5a623;">🔁 PASAR LO DE UN NIÑO A OTRO DESDE UN MINUTO</button>
             <button class="rv-add" onclick="rvAbrirAnadir('sub')">🔄 AÑADIR UN CAMBIO QUE FALTA</button>
             <button class="rv-add" onclick="rvAbrirAnadir()">＋ AÑADIR UNA ACCIÓN QUE SE LE ESCAPÓ</button></div>
             <div style="height:90px;"></div>`;
@@ -13816,6 +13817,59 @@ Responde SOLO con este JSON exacto (sin markdown, sin texto fuera del JSON). En 
             const o = e.orig, cambia = campos.some(c => String(o[c] ?? '') !== String(e[c] ?? ''));
             if (cambia) { campos.forEach(c => { if (e[c] != null) o[c] = e[c]; else delete o[c]; }); if (!o.nuevo) o.editado = true; }
         }
+        rvCerrarHoja(); rvPintar();
+    };
+
+    // ── v313 · 🔁 PASAR LO DE UN NIÑO A OTRO DESDE UN MINUTO ──
+    // Para cuando la app no dejó meter a un niño y se siguió apuntando todo al que en realidad se fue al banquillo:
+    // se añade el cambio en ese minuto (sale el apuntado, entra el de verdad) y todo lo apuntado al primero desde ese
+    // minuto (acciones, goles, asistencias, tarjetas, cambios de puesto y su salida, si la hubo) pasa al segundo.
+    let rvPs = null;
+    function rvPsMomento(m) {
+        const fin1 = rv.D.fin1 != null ? rv.D.fin1 : 2100, fin2 = rv.D.fin2 != null ? rv.D.fin2 : 4200;
+        const p = (m * 60 < fin1 || !(fin2 > 2100)) ? 1 : 2;
+        const [lo, hi] = rvRango(p);
+        return { p, t: Math.max(lo, Math.min(hi, m * 60)) };
+    }
+    function rvPsPintar() {
+        const M = rvPsMomento(rvPs.m), A = rvAlineacion(M.p, M.t, -1e9);
+        if (rvPs.de != null && !A.campo.includes(Number(rvPs.de))) rvPs.de = null;
+        if (rvPs.a != null && !A.banco.includes(Number(rvPs.a))) rvPs.a = null;
+        const fuera = [...A.fuera].filter(id => playersData[id]);
+        const n = rvPs.de == null ? 0 : rv.lista.filter(e => !e.borrado && (e.p > M.p || (e.p === M.p && e.t >= M.t)) && [e.j, e.a, e.s, e.x].some(v => v != null && String(v) === String(rvPs.de))).length;
+        rvHoja(`<div style="font-family:'Montserrat',sans-serif; font-weight:900; font-size:15px; color:#f5a623;">🔁 PASAR A OTRO NIÑO</div>
+            <div class="rv-aviso" style="margin-top:6px;">Para cuando la app no dejó meter a un niño y se siguió apuntando todo al que se fue al banquillo. Se añade el cambio en ese minuto y lo apuntado al primero desde ahí pasa al segundo.</div>
+            <div class="rv-lbl">DESDE EL MINUTO</div><div class="rv-step"><button onclick="rvPsPaso(-1)">−</button><div class="v">${rvPs.m}'</div><button onclick="rvPsPaso(1)">+</button></div>
+            <div style="font-size:10.5px; color:#64748b; text-align:center;">${M.p === 1 ? '1.ª parte' : '2.ª parte'}</div>
+            <div class="rv-lbl">SE APUNTÓ A (sigue en el campo en la app)</div>${rvChipsJug(A.campo, rvPs.de, 'rvPsDe')}
+            <div class="rv-lbl">ERA EN REALIDAD (entra en ese minuto)</div>${A.banco.length ? rvChipsJug(A.banco, rvPs.a, 'rvPsA') : '<div style="font-size:12px; color:#64748b;">No queda nadie en el banquillo en ese minuto.</div>'}
+            ${fuera.length ? `<div class="rv-aviso">Ya habían salido antes y no pueden entrar: ${fuera.map(id => rvEsc(rvNom(id))).join(', ')}. Si alguno es un cambio equivocado, cierra esto, toca ese cambio en la lista y bórralo; después vuelve aquí.</div>` : ''}
+            ${rvPs.de != null ? `<div style="font-size:12px; color:#cbd5e1; text-align:center; margin-top:8px;">Pasan a ${rvPs.a != null ? '<b>' + rvEsc(rvNom(rvPs.a)) + '</b>' : 'él'} <b>${n}</b> ${n === 1 ? 'apunte' : 'apuntes'} de ${rvEsc(rvNom(rvPs.de))} desde el ${rvPs.m}'.</div>` : ''}
+            <div id="rvHojaErr"></div>
+            <div class="rv-row"><button class="rv-cancel" onclick="rvCerrarHoja()">Cancelar</button><button class="rv-ok" onclick="rvPsAplicar()">Pasar</button></div>`);
+    }
+    window.rvAbrirPasar = function () {
+        const fin2 = rv.D.fin2 != null ? rv.D.fin2 : 4200;
+        rvPs = { m: Math.max(0, Math.floor(fin2 / 60 / 2)), de: null, a: null };
+        rvPsPintar();
+    };
+    window.rvPsPaso = (d) => { const fin2 = rv.D.fin2 != null ? rv.D.fin2 : 4200; rvPs.m = Math.max(0, Math.min(Math.floor(fin2 / 60), rvPs.m + d)); rvPsPintar(); };
+    window.rvPsDe = (id) => { rvPs.de = id; if (rvPs.a != null && String(rvPs.a) === String(id)) rvPs.a = null; rvPsPintar(); };
+    window.rvPsA = (id) => { rvPs.a = id; rvPsPintar(); };
+    window.rvPsAplicar = function () {
+        const errEl = document.getElementById('rvHojaErr');
+        if (rvPs.de == null || rvPs.a == null) { errEl.innerHTML = '<div class="rv-err">Elige a quién se apuntó y quién era en realidad.</div>'; return; }
+        const M = rvPsMomento(rvPs.m), de = String(rvPs.de), a = Number(rvPs.a);
+        // lo de después del minuto: del uno al otro
+        rv.lista.forEach(e => {
+            if (e.borrado || !(e.p > M.p || (e.p === M.p && e.t >= M.t))) return;
+            let cambia = false;
+            ['j', 'a', 's', 'x'].forEach(c => { if (e[c] != null && String(e[c]) === de) { e[c] = a; cambia = true; } });
+            if (cambia && !e.nuevo) e.editado = true;
+        });
+        // el cambio, justo al empezar ese minuto (antes que lo apuntado en él)
+        rv.lista.push({ uid: rv.uid++, n: -1, k: 'sub', p: M.p, t: M.t, s: Number(rvPs.de), e: a, nuevo: true });
+        rvPs = null;
         rvCerrarHoja(); rvPintar();
     };
 
@@ -17133,7 +17187,7 @@ Responde SOLO con este JSON exacto (sin markdown, sin texto fuera del JSON). En 
                 ${estadisticasPartidoHTML(t, p, snCtx, true)}
                 ${actuacionPartidoHtml(t, p)}
                 ${informeIAHtml(p)}
-                ${rvDisponible(t, origIndex) ? `<button onclick="abrirRevisarDelegado(${origIndex})" style="margin-top:8px; width:100%; min-height:42px; border-radius:9px; background:rgba(46,213,115,0.10); border:1px solid rgba(46,213,115,0.45); color:#2ed573; font-weight:800; font-size:12px; cursor:pointer;">✏️ Revisar apuntes del delegado${p.dlgRevisado ? ' · ya corregido' : ''}</button>` : ''}
+                ${rvDisponible(t, origIndex) ? `<button onclick="abrirRevisarDelegado(${origIndex})" style="margin-top:8px; width:100%; min-height:42px; border-radius:9px; background:rgba(46,213,115,0.10); border:1px solid rgba(46,213,115,0.45); color:#2ed573; font-weight:800; font-size:12px; cursor:pointer;">✏️ Revisar apuntes ${p.dlg && !p.relevo ? 'del delegado' : 'del partido'}${p.dlgRevisado ? ' · ya corregido' : ''}</button>` : ''}
                 <button onclick="descargarActaPartido(${origIndex})" style="margin-top:8px; width:100%; min-height:40px; border-radius:9px; background:rgba(192,57,43,0.15); border:1px solid rgba(231,76,60,0.45); color:#ff8a80; font-weight:800; font-size:12px; cursor:pointer;">📄 Acta PDF</button>
                 <details class="pr-corregir"><summary>🔧 Corregir este partido</summary>
                     <div style="display:flex; gap:6px; margin-top:6px;">
@@ -27116,7 +27170,7 @@ window.corregirPartido = function (que, i) {
                     </div>
                     <div class="p300-lab">CORREGIR</div>
                     <div class="p300-lista">
-                        ${rv ? filaHTML(ICO.dlg, 'Revisar apuntes del delegado', 'Añadir acciones que se escaparon', 'data-p300="rv"') : ''}
+                        ${rv ? filaHTML(ICO.dlg, p.dlg && !p.relevo ? 'Revisar apuntes del delegado' : 'Revisar apuntes del partido', p.dlg && !p.relevo ? 'Añadir acciones que se escaparon' : 'Cambios, acciones o pasar lo de un niño a otro', 'data-p300="rv"') : ''}
                         ${filaHTML(ICO.gol, 'Marcador y goles', 'Resultado, origen, zona y vídeos', 'data-p300="editar"')}
                         ${filaHTML(ICO.min, 'Minutos y cambios', 'Minuto de cada cambio', 'data-p300="min"')}
                         ${filaHTML(ICO.tit, 'Titulares', 'El once inicial', 'data-p300="tit"')}
@@ -27374,6 +27428,7 @@ window.corregirPartido = function (que, i) {
     pintar();
 })();
 </script>
+<!-- v313 · 🔁 Revisar apuntes también en tus partidos + pasar lo de un niño a otro desde un minuto -->
 <!-- v312 · 🧠 Trivial del parón: ver quién juega, abrir/cerrar el ranking del visor y cambiar u ocultar nombres -->
 <style>
     #tqAppModal { display:none; position:fixed; inset:0; z-index:9600; background:#0a0e14; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
