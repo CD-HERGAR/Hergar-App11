@@ -1749,7 +1749,7 @@
             <div id="statsTable"></div>
         </div>
     </div>
-    <footer>HERGAR F11 · Reglamento 70 Minutos<br><span style="font-size:9px;opacity:0.6;">© Javi García Blanco · CC BY-NC-SA 4.0 · Hergar Fut11 v316</span></footer>
+    <footer>HERGAR F11 · Reglamento 70 Minutos<br><span style="font-size:9px;opacity:0.6;">© Javi García Blanco · CC BY-NC-SA 4.0 · Hergar Fut11 v317</span></footer>
 </div>
 
 <!-- MODAL DE TEMPORADA CON COMPARATIVA -->
@@ -26021,6 +26021,38 @@ Responde SOLO con este JSON, sin markdown ni texto fuera: {"partidos":[{"jornada
             </div>`;
     }
 
+    // v317 · 🐞 errores del visor (el visor v424 los apunta en visitas/dias/<día>/<id>/err). Los móviles que no
+    //   cuentan en las visitas (nc) solo mandan errores: se quitan de las visitas para no contarlos.
+    function visSacarErrores(dias) {
+        const L = [];
+        Object.keys(dias || {}).forEach(d => {
+            const D = dias[d]; if (!D || typeof D !== 'object') return;
+            Object.keys(D).forEach(id => {
+                const x = D[id]; if (!x || typeof x !== 'object') return;
+                if (x.err && typeof x.err === 'object') Object.keys(x.err).forEach(k => { const e = x.err[k]; if (e && e.m) L.push({ k, d, id, m: String(e.m), w: String(e.w || ''), n: Number(e.n) || 1, t: Number(e.t) || 0, v: e.v || '', p: e.p || '', md: e.md || '', yo: !!x.nc }); });
+                if (x.nc) delete D[id]; else delete x.err;
+            });
+            if (!Object.keys(D).length) delete dias[d];
+        });
+        return L;
+    }
+    let vErrTodos = false;
+    window.visErrTodos = () => { vErrTodos = !vErrTodos; render(); };
+    function bloqueErrores(hoy) {
+        const L = (V && V.errores) || []; const lim = new Date(); lim.setDate(lim.getDate() - 13); const desde = iso(lim);
+        const R = L.filter(e => e.d >= desde); const G = {};
+        R.forEach(e => { const g = G[e.k] || (G[e.k] = { m: e.m, w: e.w, veces: 0, moviles: new Set(), dias: new Set(), ult: 0, v: new Set(), p: new Set(), yo: false }); g.veces += e.n; g.moviles.add(e.id); g.dias.add(e.d); g.ult = Math.max(g.ult, e.t); if (e.v) g.v.add(e.v); if (e.p) g.p.add(e.p); if (e.yo) g.yo = true; });
+        const A = Object.values(G).sort((a, b) => b.ult - a.ult);
+        if (!A.length) return `<div class="vis-card"><div class="vis-tit">🐞 Errores del visor <small>· 14 días</small></div><div class="vis-nota" style="font-size:12.5px; color:#cbd5e1;">Ningún fallo apuntado. 👌</div></div>`;
+        const hace = (t) => { if (!t) return ''; const m = Math.round((Date.now() - t) / 60000); return m < 60 ? `hace ${m} min` : m < 1440 ? `hace ${Math.round(m / 60)} h` : `hace ${Math.round(m / 1440)} d`; };
+        const ver = vErrTodos ? A : A.slice(0, 5);
+        return `<div class="vis-card"><div class="vis-tit">🐞 Errores del visor <small>· 14 días · ${A.length} distinto${A.length === 1 ? '' : 's'}</small></div>
+            <div class="vis-nota">Fallos que el visor tuvo en los móviles sin que nadie lo viera. Si uno se repite, pásamelo tal cual (mensaje y línea) para arreglarlo.</div>
+            ${ver.map(g => `<div style="border-top:1px solid rgba(255,255,255,0.08); padding-top:9px;"><div style="font-size:12.5px; color:#fecaca; font-weight:700; word-break:break-word;">${esc(g.m)}</div>
+                <div style="font-size:11px; color:#94a3b8; margin-top:3px; word-break:break-all;">${g.w ? esc(g.w) + ' · ' : ''}${[...g.v].map(esc).join(', ')}${g.p.size ? ' · ' + [...g.p].map(esc).join(', ') : ''}</div>
+                <div style="font-size:11.5px; color:#cbd5e1; margin-top:3px;">${g.veces} ${g.veces === 1 ? 'vez' : 'veces'} · ${g.moviles.size} ${g.moviles.size === 1 ? 'móvil' : 'móviles'}${g.yo ? ' (incluye el tuyo)' : ''} · ${g.dias.size} ${g.dias.size === 1 ? 'día' : 'días'} · último ${hace(g.ult)}</div></div>`).join('')}
+            ${A.length > 5 ? `<button type="button" class="vis-btn" onclick="visErrTodos()">${vErrTodos ? 'Ver menos' : `Ver los ${A.length}`}</button>` : ''}</div>`;
+    }
     function bloqueResumen(dias, hoy) {
         const d = deIso(hoy), dl = (d.getDay() + 6) % 7; // días desde el lunes
         const lun = masDias(hoy, -dl);
@@ -26552,7 +26584,7 @@ Responde SOLO con este JSON, sin markdown ni texto fuera: {"partidos":[{"jornada
             return;
         }
         const fp = partidosFechas(), U = ultimos30(dias, hoy);
-        html += bloqueResumen(dias, hoy) + bloqueGrafico(dias, hoy, fp) + bloqueHoras(dias, hoy, fp) + bloqueRecords(dias, hoy, fp) + bloqueNuevos(dias, hoy) + bloqueTipos(U, dias, hoy, fp) + bloqueLlegan(U, dias, hoy) + bloqueTiempo(U, dias, hoy, fp) + bloqueEmbudo(U) + bloqueModo(U, dias, hoy) + bloqueMiHijo(U, dias, hoy) + bloqueQuien(dias, hoy, fp) + bloqueQueSeMira(U, dias, hoy) + bloqueDirecto(dias) + bloqueMoviles(U); // v257
+        html += bloqueResumen(dias, hoy) + bloqueErrores(hoy) + bloqueGrafico(dias, hoy, fp) + bloqueHoras(dias, hoy, fp) + bloqueRecords(dias, hoy, fp) + bloqueNuevos(dias, hoy) + bloqueTipos(U, dias, hoy, fp) + bloqueLlegan(U, dias, hoy) + bloqueTiempo(U, dias, hoy, fp) + bloqueEmbudo(U) + bloqueModo(U, dias, hoy) + bloqueMiHijo(U, dias, hoy) + bloqueQuien(dias, hoy, fp) + bloqueQueSeMira(U, dias, hoy) + bloqueDirecto(dias) + bloqueMoviles(U); // v257
         html += `<div style="border:1px dashed rgba(255,255,255,0.2); border-radius:14px; padding:12px 14px; font-size:12px; line-height:1.5; color:#cbd5e1;">Cuenta móviles, no personas: quien entra con el móvil y con la tableta cuenta dos veces, y si alguien borra los datos del navegador cuenta como nuevo. No se guarda ningún nombre de quien entra; desde la v268 del visor sí qué niño tiene en «Mi hijo» y de qué niños abre la ficha (solo lo ves tú).</div>` + noContarHTML();
         cont.innerHTML = html;
     }
@@ -26605,8 +26637,9 @@ Responde SOLO con este JSON, sin markdown ni texto fuera: {"partidos":[{"jornada
                 const cur = (b && b.ok && b.val && typeof b.val === 'object') ? b.val : {};
                 const curvas = Object.keys(cur).map(k => Object.assign({ code: k }, cur[k])).filter(c => c && c.fecha).sort((x, y) => (y.t || 0) - (x.t || 0));
                 const dias = (a.val && typeof a.val === 'object') ? a.val : {};
+                const errores = visSacarErrores(dias); // v317
                 try { curvasRehechas(dias, curvas).forEach(c => curvas.push(c)); curvas.sort((x, y) => (y.t || 0) - (x.t || 0)); } catch (e) { console.warn('Curvas rehechas:', e); } // v277
-                V = { dias, curvas };
+                V = { dias, curvas, errores };
             }
         } catch (e) { V = { error: (e && e.message) || String(e) }; }
         vCargando = false; render();
@@ -27492,6 +27525,7 @@ window.corregirPartido = function (que, i) {
 </script>
 <!-- v315 · 👕 Once final: corregir quién acabó en cada puesto en un partido guardado -->
 <!-- v316 · 🤖 Cerrar el partido: botón «Rehacer» en el informe IA aunque ya esté hecho (en naranja si es de antes de corregir) -->
+<!-- v317 · 🐞 Visitas: tarjeta «Errores del visor» (los apunta el visor v424 con las visitas) -->
 <!-- v314 · 🔁 «Pasar a otro niño» solo una vez por revisión (repetirlo mezclaba los cambios añadidos) -->
 <!-- v313 · 🔁 Revisar apuntes también en tus partidos + pasar lo de un niño a otro desde un minuto -->
 <!-- v312 · 🧠 Trivial del parón: ver quién juega, abrir/cerrar el ranking del visor y cambiar u ocultar nombres -->
