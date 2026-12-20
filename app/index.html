@@ -1749,7 +1749,7 @@
             <div id="statsTable"></div>
         </div>
     </div>
-    <footer>HERGAR F11 · Reglamento 70 Minutos<br><span style="font-size:9px;opacity:0.6;">© Javi García Blanco · CC BY-NC-SA 4.0 · Hergar Fut11 v314</span></footer>
+    <footer>HERGAR F11 · Reglamento 70 Minutos<br><span style="font-size:9px;opacity:0.6;">© Javi García Blanco · CC BY-NC-SA 4.0 · Hergar Fut11 v315</span></footer>
 </div>
 
 <!-- MODAL DE TEMPORADA CON COMPARATIVA -->
@@ -14427,6 +14427,58 @@ Responde SOLO con este JSON exacto (sin markdown, sin texto fuera del JSON). En 
         ca286 = null;
         document.getElementById('corregirAccionesModal').style.display = 'none';
         alert(`✅ Acciones corregidas: ${(j.name || '').split(' ')[0]} (${txt}).\nImpacto del partido: ${ca286Num(dl)}.` + (mvp.length ? `\n\n⭐ Cambia el MVP: ${mvp.join('; ')}` : '') + (P.analisisIA ? '\n\n🤖 El informe IA es de antes de esta corrección: puedes volver a generarlo.' : '') + '\n\nSe ha publicado en el visor.');
+    };
+
+    // ── v315 · 👕 ONCE FINAL: quién acabó en cada puesto (la última pizarra del partido) ──
+    // Corrige solo la colocación del final (Alineación del visor, química por tramos); minutos y acciones van aparte.
+    let of315 = null;
+    window.abrirOnceFinal = function (i) {
+        const t = getTemporada(), P = t && t.partidos ? t.partidos[i] : null; if (!P) return;
+        const piz = (Array.isArray(P.pizarra) ? P.pizarra : []).map(x => ({ m: Number(x.m) || 0, f: x.f, ids: (Array.isArray(x.ids) ? x.ids : String(x.ids || '').split(',')).map(v => v == null ? '' : String(v)) })).sort((a, b) => a.m - b.m);
+        const ult = piz.length ? piz[piz.length - 1] : null;
+        const f = (ult && ult.f) || P.formacion || '4-2-3-1';
+        const PU = ACTA_PUESTOS_FORM[f] || ACTA_PUESTOS_FORM['4-2-3-1'];
+        const ids = ult ? ult.ids.slice(0, 11) : (P.titulares || []).map(String);
+        while (ids.length < 11) ids.push('');
+        const jug = Object.values(t.jugadores || {}).filter(j => j && j.id != null).sort((a, b) => (a.dorsal ?? 99) - (b.dorsal ?? 99));
+        const nm = j => `${j.dorsal ?? ''} ${String(j.name || '').split(' ')[0]}`.trim();
+        of315 = { i, f, piz, mUlt: ult ? ult.m : 0 };
+        const opts = (sel) => `<option value="">—</option>` + jug.map(j => `<option value="${String(j.id)}"${String(j.id) === String(sel) ? ' selected' : ''}>${nm(j).replace(/</g, '&lt;')}</option>`).join('');
+        let ov = document.getElementById('of315'); if (ov) ov.remove();
+        ov = document.createElement('div'); ov.id = 'of315';
+        ov.style.cssText = 'position:fixed; inset:0; z-index:10050; background:rgba(0,0,0,.75); display:flex; align-items:flex-end; justify-content:center;';
+        ov.innerHTML = `<div style="background:#111827; width:100%; max-width:520px; max-height:92vh; overflow:auto; border-radius:18px 18px 0 0; padding:16px 16px 22px; box-sizing:border-box; font-family:Inter,sans-serif;">
+            <div style="font-family:'Montserrat',sans-serif; font-weight:900; font-size:16px; color:#e2e8f0;">👕 Once final · ${String(P.rival || '').replace(/</g, '&lt;')}</div>
+            <div style="font-size:12px; color:#94a3b8; margin:6px 0 12px;">Quién acabó en cada puesto (${f}). Cambia solo la colocación del final: la Alineación del visor y la química. Los minutos y las acciones no se tocan.</div>
+            ${PU.map((pu, k) => `<div style="display:flex; align-items:center; gap:10px; margin-bottom:7px;"><b style="width:48px; color:#f5a623; font-size:13px;">${pu}</b><select data-of="${k}" style="flex:1; background:#1f2937; color:#e2e8f0; border:1px solid rgba(255,255,255,.12); border-radius:9px; padding:9px; font-size:14px;">${opts(ids[k])}</select></div>`).join('')}
+            <div style="display:flex; align-items:center; gap:10px; margin:12px 0 4px;"><span style="flex:1; font-size:12.5px; color:#cbd5e1;">Desde el minuto</span><input id="of315Min" type="number" min="0" max="120" value="${of315.mUlt}" style="width:80px; background:#1f2937; color:#e2e8f0; border:1px solid rgba(255,255,255,.12); border-radius:9px; padding:9px; font-size:14px; text-align:center;"></div>
+            <div style="font-size:11px; color:#64748b;">Déjalo como está para cambiar solo cómo acabó. Si pones un minuto anterior, esta colocación vale desde ese minuto hasta el final.</div>
+            <div id="of315Err" style="color:#ff6b81; font-size:12.5px; margin-top:8px;"></div>
+            <div style="display:flex; gap:10px; margin-top:14px;"><button type="button" onclick="document.getElementById('of315').remove()" style="flex:1; padding:12px; border-radius:12px; background:transparent; border:1px solid rgba(255,255,255,.15); color:#cbd5e1; font-weight:700;">Cancelar</button><button type="button" onclick="guardarOnceFinal()" style="flex:1; padding:12px; border-radius:12px; background:#b41438; border:none; color:#fff; font-weight:800;">Guardar</button></div></div>`;
+        document.body.appendChild(ov);
+    };
+    window.guardarOnceFinal = function () {
+        if (!of315) return;
+        const ov = document.getElementById('of315'), err = document.getElementById('of315Err');
+        const ids = [...ov.querySelectorAll('select[data-of]')].map(x => x.value);
+        const usados = ids.filter(Boolean);
+        if (new Set(usados).size !== usados.length) { err.textContent = 'Hay un niño repetido en dos puestos.'; return; }
+        if (!usados.length) { err.textContent = 'Pon al menos a un niño.'; return; }
+        let m = parseInt(document.getElementById('of315Min').value, 10); if (!(m >= 0)) m = of315.mUlt;
+        const t = getTemporada(), P = t.partidos[of315.i]; if (!P) return;
+        let piz = of315.piz.filter(x => x.m < m);
+        if (!piz.length && of315.piz.length && m > 0) piz = [of315.piz[0]];
+        const borradas = of315.piz.length - piz.length - (of315.piz.some(x => x.m === m) ? 1 : 0);
+        if (borradas > 0 && !confirm(`Desde el minuto ${m} habrá esta colocación hasta el final (se sustituyen ${borradas} ${borradas === 1 ? 'cambio de pizarra posterior' : 'cambios de pizarra posteriores'}). ¿Seguir?`)) return;
+        piz.push({ m, f: of315.f, ids });
+        P.pizarra = piz.map(x => ({ m: x.m, f: x.f, ids: x.ids.join(',') }));
+        P.onceFinalCorregido = new Date().toLocaleDateString('es-ES');
+        try { if (cmPartidoEsElCargado(t, of315.i) && typeof pizarraLog !== 'undefined') { pizarraLog = piz.map(x => ({ m: x.m, f: x.f, ids: x.ids.slice() })); saveState(); } } catch (e) {}
+        saveTemporada(t);
+        try { publicarTemporadaFirebase(t); } catch (e) {}
+        try { renderPartidos(); } catch (e) {}
+        of315 = null; ov.remove();
+        alert('✅ Once final guardado. En el visor se ve en la Alineación del partido.');
     };
 
     document.getElementById("corregirMinutosBtn").onclick = abrirCorregirMinutos;
@@ -27179,6 +27231,7 @@ window.corregirPartido = function (que, i) {
                         ${filaHTML(ICO.tit, 'Titulares', 'El once inicial', 'data-p300="tit"')}
                         ${filaHTML(ICO.pue, 'Puestos', 'Dónde jugó cada niño', 'data-p300="pue"')}
                         ${filaHTML(ICO.nino, 'Acciones de un niño', 'Sumar o quitar acciones', 'data-p300="acc"')}
+                        ${filaHTML(ICO.pue, 'Once final', 'Quién acabó en cada puesto', 'data-p300="of"')}
                     </div>
                     <div class="p300-lab">DATOS DEL PARTIDO</div>
                     <div class="p300-datos" id="p300Datos"></div>`;
@@ -27212,6 +27265,7 @@ window.corregirPartido = function (que, i) {
         if (a === 'rv') return llamar('abrirRevisarDelegado', i);
         if (a === 'editar') return llamar('abrirEditarPartido', i);
         if (a === 'acc') return llamar('abrirCorregirAcciones', i);
+        if (a === 'of') return llamar('abrirOnceFinal', i); // v315
         if (a === 'min' || a === 'tit' || a === 'pue') return llamar('corregirPartido', a, i);
     });
     try { if (abierto('temporadaModal')) window.renderPartidos(); } catch (e) {}
@@ -27431,6 +27485,7 @@ window.corregirPartido = function (que, i) {
     pintar();
 })();
 </script>
+<!-- v315 · 👕 Once final: corregir quién acabó en cada puesto en un partido guardado -->
 <!-- v314 · 🔁 «Pasar a otro niño» solo una vez por revisión (repetirlo mezclaba los cambios añadidos) -->
 <!-- v313 · 🔁 Revisar apuntes también en tus partidos + pasar lo de un niño a otro desde un minuto -->
 <!-- v312 · 🧠 Trivial del parón: ver quién juega, abrir/cerrar el ranking del visor y cambiar u ocultar nombres -->
