@@ -1749,7 +1749,7 @@
             <div id="statsTable"></div>
         </div>
     </div>
-    <footer>HERGAR F11 · Reglamento 70 Minutos<br><span style="font-size:9px;opacity:0.6;">© Javi García Blanco · CC BY-NC-SA 4.0 · Hergar Fut11 v317</span></footer>
+    <footer>HERGAR F11 · Reglamento 70 Minutos<br><span style="font-size:9px;opacity:0.6;">© Javi García Blanco · CC BY-NC-SA 4.0 · Hergar Fut11 v318</span></footer>
 </div>
 
 <!-- MODAL DE TEMPORADA CON COMPARATIVA -->
@@ -12815,6 +12815,24 @@ Responde SOLO con este JSON exacto (sin markdown, sin texto fuera del JSON). En 
         }
         while (i < evs.length) { dlgAplicar(evs[i]); i++; }
     }
+    // v318 · al rehacer un partido apuntado por ti (revisar apuntes, pasar lo de un niño a otro) no debe salir
+    //   «Partido apuntado por el delegado»: el motor de rehacer es el mismo que el del delegado y lo ponía siempre.
+    function dlgQuitarLineaDelegado() {
+        for (let n = substitutionTimeline.length - 1; n >= 0; n--) if (/📲 Partido apuntado por el delegado/.test(String(substitutionTimeline[n]))) substitutionTimeline.splice(n, 1);
+    }
+    setTimeout(() => { // v318 · una sola vez: lo quita del partido que ya se rehizo así (19 dic, Cabrerizos)
+        try {
+            if (localStorage.getItem('hergar_v318_linea') === '1') return;
+            if (typeof partidoYaTransferido === 'undefined' || !partidoYaTransferido || !Array.isArray(substitutionTimeline)) return;
+            if (!substitutionTimeline.some(x => /📲 Partido apuntado por el delegado/.test(String(x)))) { localStorage.setItem('hergar_v318_linea', '1'); return; }
+            const t = getTemporada(), P = (t.partidos || [])[(t.partidos || []).length - 1];
+            if (!P || P.dlgCode || P.relevo) { localStorage.setItem('hergar_v318_linea', '1'); return; }
+            dlgQuitarLineaDelegado(); saveState();
+            try { publicarPartidoFirebase(); } catch (e) {}
+            localStorage.setItem('hergar_v318_linea', '1');
+            try { generarTimelineVisual(); } catch (e) {}
+        } catch (e) { console.error('v318:', e); }
+    }, 5000);
     function dlgReproducir(st) {
         const evs = (Array.isArray(st.ev) ? st.ev : Object.values(st.ev || {})).filter(Boolean).map((e, n) => Object.assign({ n }, e));
         const orden = (a, b) => (Number(a.t) || 0) - (Number(b.t) || 0) || a.n - b.n;
@@ -13341,6 +13359,7 @@ Responde SOLO con este JSON exacto (sin markdown, sin texto fuera del JSON). En 
         document.getElementById('rivalNameInput').value = sim.rival;
         const hay2 = evs.some(e => Number(e.p) === 2) || (D.fin2 != null && D.fin2 > 2100 && D.parte === 2);
         dlgReproducir({ ev: evs.map(e => Object.assign({}, e)), fin1: D.fin1, fin2: D.fin2, parte: hay2 ? 2 : 1, acum: D.fin2, horaInicio: D.horaInicio });
+        if (sim && sim.propio) dlgQuitarLineaDelegado(); // v318: un partido tuyo rehecho al revisarlo no lo apuntó el delegado
         matchFinished = true;
         aplicarBonusPorteriaCero();
         ajustarTopeTirosRivalV192(); // v192
@@ -13396,7 +13415,7 @@ Responde SOLO con este JSON exacto (sin markdown, sin texto fuera del JSON). En 
         if (D.fin1 == null) D.fin1 = 2100;
         if (!confirm(`¿Quitar el partido repetido?\n\nHERGAR ${P.golesLocal}-${P.golesRival} ${P.rival} (${P.fecha})\n\nSe queda uno y se resta lo que sumó el otro a cada niño.`)) return;
         let Tx, X;
-        try { rvConMotor(() => { Tx = rvCopia(Tcur); X = rvSimular(D, D.ev, { t: Tx, fecha: P.fecha, rival: P.rival }); }); }
+        try { rvConMotor(() => { Tx = rvCopia(Tcur); X = rvSimular(D, D.ev, { t: Tx, fecha: P.fecha, rival: P.rival, propio: !P.dlgCode }); }); }
         catch (e) { console.error('v269:', e); alert('No se pudo rehacer el partido. No se ha tocado nada.\n\n' + ((e && e.message) || e)); return; }
         if (!X || !X.partido || Number(X.partido.golesLocal) !== Number(P.golesLocal) || Number(X.partido.golesRival) !== Number(P.golesRival)) {
             alert('Al rehacer el partido no sale el mismo resultado, así que no lo quito para no descuadrar nada. No se ha tocado nada.'); return;
@@ -13475,7 +13494,7 @@ Responde SOLO con este JSON exacto (sin markdown, sin texto fuera del JSON). En 
     function rvCalcular() {
         const Tcur = getTemporada(), k = rv.idx, P = Tcur.partidos[k];
         if (!P) throw new Error('No encuentro el partido en la temporada.');
-        const sim = { fecha: P.fecha, rival: P.rival };
+        const sim = { fecha: P.fecha, rival: P.rival, propio: !P.dlgCode }; // v318
         const evsNuevos = rvEventosFinales();
         let X, Y, Tx, Ty;
         rvConMotor(() => {
@@ -13915,7 +13934,7 @@ Responde SOLO con este JSON exacto (sin markdown, sin texto fuera del JSON). En 
             try {
                 const old = JSON.parse(localStorage.getItem('hergar_F11_state') || '{}');
                 reproduciendoPrevio = true;
-                try { rvSimular(R.Pn.dlg, R.evsNuevos, { t: rvCopia(R.T), fecha: R.Pn.fecha, rival: R.Pn.rival }); }
+                try { rvSimular(R.Pn.dlg, R.evsNuevos, { t: rvCopia(R.T), fecha: R.Pn.fecha, rival: R.Pn.rival, propio: !R.Pn.dlgCode }); }
                 finally { reproduciendoPrevio = false; }
                 partidoYaTransferido = true; porteriaCeroAplicada = true;
                 finalizadoEn = old.finalizadoEn || finalizadoEn; horaInicioPartido = old.horaInicioPartido || horaInicioPartido;
@@ -27263,7 +27282,7 @@ window.corregirPartido = function (que, i) {
                     </div>
                     <div class="p300-lab">CORREGIR</div>
                     <div class="p300-lista">
-                        ${rv ? filaHTML(ICO.dlg, p.dlg && !p.relevo ? 'Revisar apuntes del delegado' : 'Revisar apuntes del partido', p.dlg && !p.relevo ? 'Añadir acciones que se escaparon' : 'Cambios, acciones o pasar lo de un niño a otro', 'data-p300="rv"') : ''}
+                        ${rv ? filaHTML(ICO.dlg, p.dlgCode && !p.relevo ? 'Revisar apuntes del delegado' : 'Revisar apuntes del partido', p.dlgCode && !p.relevo ? 'Añadir acciones que se escaparon' : 'Cambios, acciones o pasar lo de un niño a otro', 'data-p300="rv"') : ''}
                         ${filaHTML(ICO.gol, 'Marcador y goles', 'Resultado, origen, zona y vídeos', 'data-p300="editar"')}
                         ${filaHTML(ICO.min, 'Minutos y cambios', 'Minuto de cada cambio', 'data-p300="min"')}
                         ${filaHTML(ICO.tit, 'Titulares', 'El once inicial', 'data-p300="tit"')}
@@ -27280,7 +27299,7 @@ window.corregirPartido = function (que, i) {
             const n = (r) => ps.filter(p => p.resultado === r).length;
             const gf = ps.reduce((a, p) => a + (+p.golesLocal || 0), 0), gc = ps.reduce((a, p) => a + (+p.golesRival || 0), 0);
             const lista = ps.map((p, i) => ({ p, i })).reverse().map(({ p, i }) => {
-                const tags = [p.dlg ? '<span class="p300-tag dlg">Delegado</span>' : '', p.manual ? '<span class="p300-tag man">A mano</span>' : '', (!p.manual && !p.analisisIA) ? '<span class="p300-tag ia">Sin informe IA</span>' : ''].join('');
+                const tags = [p.dlgCode ? '<span class="p300-tag dlg">Delegado</span>' : '', p.manual ? '<span class="p300-tag man">A mano</span>' : '', (!p.manual && !p.analisisIA) ? '<span class="p300-tag ia">Sin informe IA</span>' : ''].join('');
                 return `<button type="button" class="p300-fila" data-p300i="${i}"><span class="t"><b>${esc(p.rival || '')}</b><span>${esc(p.fecha || '')}${tags ? ' · ' + tags : ''}</span></span><span class="m">${esc(p.golesLocal)} – ${esc(p.golesRival)}</span><span class="p300-vde ${esc(p.resultado)}">${esc(p.resultado)}</span></button>`;
             }).join('');
             cont.innerHTML = '';
@@ -27526,6 +27545,7 @@ window.corregirPartido = function (que, i) {
 <!-- v315 · 👕 Once final: corregir quién acabó en cada puesto en un partido guardado -->
 <!-- v316 · 🤖 Cerrar el partido: botón «Rehacer» en el informe IA aunque ya esté hecho (en naranja si es de antes de corregir) -->
 <!-- v317 · 🐞 Visitas: tarjeta «Errores del visor» (los apunta el visor v424 con las visitas) -->
+<!-- v318 · Al rehacer un partido tuyo (revisar apuntes, pasar lo de un niño a otro) ya no sale «Partido apuntado por el delegado» ni la etiqueta Delegado -->
 <!-- v314 · 🔁 «Pasar a otro niño» solo una vez por revisión (repetirlo mezclaba los cambios añadidos) -->
 <!-- v313 · 🔁 Revisar apuntes también en tus partidos + pasar lo de un niño a otro desde un minuto -->
 <!-- v312 · 🧠 Trivial del parón: ver quién juega, abrir/cerrar el ranking del visor y cambiar u ocultar nombres -->
