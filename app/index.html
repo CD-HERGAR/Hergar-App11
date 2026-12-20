@@ -1749,7 +1749,7 @@
             <div id="statsTable"></div>
         </div>
     </div>
-    <footer>HERGAR F11 · Reglamento 70 Minutos<br><span style="font-size:9px;opacity:0.6;">© Javi García Blanco · CC BY-NC-SA 4.0 · Hergar Fut11 v315</span></footer>
+    <footer>HERGAR F11 · Reglamento 70 Minutos<br><span style="font-size:9px;opacity:0.6;">© Javi García Blanco · CC BY-NC-SA 4.0 · Hergar Fut11 v316</span></footer>
 </div>
 
 <!-- MODAL DE TEMPORADA CON COMPARATIVA -->
@@ -27023,16 +27023,20 @@ window.corregirPartido = function (que, i) {
         return [
             { k: 'revisar', t: 'Revisar los datos', sub: 'Marcador, goles y cambios: los tienes debajo. Toca el marcador para corregirlo.', ok: !!(s.hechos.revisar || partidoYaTransferido), btn: 'Visto' },
             { k: 'guardar', t: 'Guardar en la temporada', sub: 'Sale en el visor: resumen, ranking y récords', ok: !!partidoYaTransferido, btn: 'Guardar' },
-            { k: 'ia', opc: true, t: 'Informe IA', sub: 'Con el partido y la temporada al día', ok: !!analisisIACompleto, btn: 'Generar' },
+            { k: 'ia', opc: true, t: 'Informe IA', sub: iaDesactCierre() ? 'Hecho antes de corregir el partido: rehazlo para que cuente lo mismo' : 'Con el partido y la temporada al día', ok: !!analisisIACompleto, btn: 'Generar', rehacer: true, desact: iaDesactCierre() }, // v316
             { k: 'acta', opc: true, t: 'Acta PDF', sub: '3 páginas, con el once en la pizarra', ok: !!s.hechos.acta, btn: 'Descargar' },
             { k: 'wa', opc: true, t: 'Compartir por WhatsApp', sub: 'Resumen del partido para el grupo', ok: !!s.hechos.wa, btn: 'Compartir' }
         ];
+    }
+    // v316 · el informe IA se puede rehacer aunque ya esté hecho (antes el paso se quedaba en «Hecho» sin botón)
+    function iaDesactCierre() {
+        try { if (!partidoYaTransferido) return false; const t = getTemporada(), u = (t.partidos || [])[(t.partidos || []).length - 1]; return !!(u && u.analisisIA && u.analisisIADesactualizado); } catch (e) { return false; }
     }
     let firmaCierre = '';
     function pintarCierre() {
         const cont = $('c298Cierre'); if (!cont) return;
         const s = estado(), ps = pasosCierre(s);
-        const firma = JSON.stringify([s, ps.map(p => p.ok)]);
+        const firma = JSON.stringify([s, ps.map(p => p.ok), ps.map(p => !!p.desact)]); // v316
         if (firma === firmaCierre) return;
         firmaCierre = firma;
         const ahora = ps.findIndex(p => !p.ok && !s.saltados[p.k]);
@@ -27042,7 +27046,8 @@ window.corregirPartido = function (que, i) {
             const esAhora = i === ahora;
             const num = p.ok ? '<span class="c298-num ok">✓</span>' : `<span class="c298-num ${esAhora ? 'ahora' : (salt ? 'salt' : '')}">${i + 1}</span>`;
             let der = '';
-            if (p.ok) der = `<span class="c298-est ok">Hecho</span>`;
+            if (p.ok && p.rehacer) der = (p.desact ? `<span class="c298-est" style="color:#f5a623;">Antes de corregir</span>` : `<span class="c298-est ok">Hecho</span>`) + `<button type="button" class="c298-btn ${p.desact ? '' : 'sec'}" data-k="${p.k}" data-a="hacer">Rehacer</button>`; // v316
+            else if (p.ok) der = `<span class="c298-est ok">Hecho</span>`;
             else if (esAhora) der = (p.opc ? `<button type="button" class="c298-salta" data-k="${p.k}" data-a="saltar">Saltar</button>` : '') + `<button type="button" class="c298-btn" data-k="${p.k}" data-a="hacer">${p.btn}</button>`;
             else der = (p.opc && !salt ? `<button type="button" class="c298-salta" data-k="${p.k}" data-a="saltar">Saltar</button>` : '') + `<button type="button" class="c298-btn sec" data-k="${p.k}" data-a="hacer">${salt ? 'Hacer' : p.btn}</button>`;
             return `<div class="c298-paso ${esAhora ? 'ahora' : ''}" style="cursor:default;">${num}<span class="c298-txt"><b style="${p.ok || esAhora ? '' : 'color:#d6c5ca;'}">${p.t}${p.opc ? '<span class="c298-opc">OPCIONAL</span>' : ''}</b><span>${salt ? (p.k === 'ia' ? 'Saltado · queda en Pendientes' : 'Saltado') : p.sub}</span></span>${der}</div>`;
@@ -27486,6 +27491,7 @@ window.corregirPartido = function (que, i) {
 })();
 </script>
 <!-- v315 · 👕 Once final: corregir quién acabó en cada puesto en un partido guardado -->
+<!-- v316 · 🤖 Cerrar el partido: botón «Rehacer» en el informe IA aunque ya esté hecho (en naranja si es de antes de corregir) -->
 <!-- v314 · 🔁 «Pasar a otro niño» solo una vez por revisión (repetirlo mezclaba los cambios añadidos) -->
 <!-- v313 · 🔁 Revisar apuntes también en tus partidos + pasar lo de un niño a otro desde un minuto -->
 <!-- v312 · 🧠 Trivial del parón: ver quién juega, abrir/cerrar el ranking del visor y cambiar u ocultar nombres -->
