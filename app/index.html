@@ -1749,7 +1749,7 @@
             <div id="statsTable"></div>
         </div>
     </div>
-    <footer>HERGAR F11 · Reglamento 70 Minutos<br><span style="font-size:9px;opacity:0.6;">© Javi García Blanco · CC BY-NC-SA 4.0 · Hergar Fut11 v320</span></footer>
+    <footer>HERGAR F11 · Reglamento 70 Minutos<br><span style="font-size:9px;opacity:0.6;">© Javi García Blanco · CC BY-NC-SA 4.0 · Hergar Fut11 v321</span></footer>
 </div>
 
 <!-- MODAL DE TEMPORADA CON COMPARATIVA -->
@@ -7453,7 +7453,7 @@
     // La temporada se publica al visor SIN los datos privados de convocatorias
     function temporadaPublica(t) {
         const c = Object.assign({}, t); delete c.convocatorias;
-        if (Array.isArray(c.partidos)) c.partidos = c.partidos.map(p => { if (!p || !p.dlg) return p; const q = Object.assign({}, p); delete q.dlg; return q; }); // v190: los apuntes del delegado no viajan al visor
+        if (Array.isArray(c.partidos)) c.partidos = c.partidos.map(p => { if (!p || !p.dlg) return p; const q = Object.assign({}, p); if (!q.sucesos) { try { const su = sucesosDeApuntesV321(p.dlg); if (su) q.sucesos = su; } catch (e) {} } delete q.dlg; return q; }); // v321: sucesos con minuto · v190: los apuntes del delegado no viajan al visor
         c.actaVisor = (typeof actaVisorOn === 'function') ? actaVisorOn() : false; // v139
         try { // v224: el visor recibe las sinergias recalculadas (mismos campos: impN/(segsN/60)*70 = valor)
             const S = sinergiasV221(t), o = {};
@@ -8953,6 +8953,36 @@
         const out = {};
         Object.keys(j).forEach(id => { out[id] = j[id].join(','); });
         return Object.keys(out).length ? { v: 1, j: out, s } : null;
+    }
+    // ── v321 · ⏪ REBOBINAR (visor): lo que pasó en cada minuto ──
+    // partido.sucesos = { v:1, j:{ id:'7r,9t' }, e:'12cf,15cc,20ra,22rf' }. j: las acciones de cada niño (códigos de On fire).
+    // e, del equipo: cf córner a favor · cc córner en contra · ra tiro del rival a puerta · rp tiro del rival al palo · rf tiro del rival fuera.
+    // Las paradas y los goles del rival no se repiten en e (ya salen con el portero y con los goles).
+    function sucesosV321() {
+        const REG = [[/^⛳ Córner a favor/, 'cf'], [/^⛳ Córner en contra/, 'cc'], [/^🥅 Tiro rival a puerta \(al palo\)/, 'rp'], [/^🥅 Tiro rival a puerta/, 'ra'],
+            [/^💨 (Tiro rival fuera|Penalti rival fallado)/, 'rf'], [/^🧤 Penalti rival parado/, 'ra']];
+        const e = [];
+        (substitutionTimeline || []).forEach(l => {
+            const m = /^\[(\d+)'\]\s*(.*)$/.exec(String(l)); if (!m) return;
+            const x = REG.find(q => q[0].test(m[2])); if (x) e.push(parseInt(m[1], 10) + x[1]);
+        });
+        const F = fuegoAccionesV292(), j = (F && F.j) || {};
+        return e.length || Object.keys(j).length ? { v: 1, j, e: e.join(',') } : null;
+    }
+    // Lo mismo desde los apuntes guardados (partidos del delegado o revisados de antes de la v321); se calcula al publicar
+    function sucesosDeApuntesV321(D) {
+        const EQ = { cf: 'cf', cc: 'cc', tpR: 'ra', palR: 'rp', tfR: 'rf', penRP: 'ra', penRF: 'rf' };
+        const NI = { tp: 't', palo: 't', pa: 'pa', pc: 'pc', reg: 'r', def: 'd', defC: 'dc', par: 'p', parD: 'p' };
+        const j = {}, e = [];
+        ((D && Array.isArray(D.ev)) ? D.ev : []).slice().sort((a, b) => (Number(a.t) || 0) - (Number(b.t) || 0)).forEach(x => {
+            if (!x) return;
+            const min = Math.floor((Number(x.t) || 0) / 60), add = (id, c) => { if (id != null) (j[id] = j[id] || []).push(min + c); };
+            if (EQ[x.k]) { e.push(min + EQ[x.k]); return; }
+            if (x.k === 'gol' || x.k === 'penFG') { add(x.j, 'g'); if (x.k === 'gol') add(x.a, 'a'); return; }
+            if (NI[x.k]) { if (x.j != null) add(x.j, NI[x.k]); else if (NI[x.k] === 'p') e.push(min + 'ra'); }
+        });
+        const o = {}; Object.keys(j).forEach(id => { o[id] = j[id].join(','); });
+        return e.length || Object.keys(o).length ? { v: 1, j: o, e: e.join(',') } : null;
     }
     let playersData = {};
     let onFieldIds = [];
@@ -13568,6 +13598,8 @@ Responde SOLO con este JSON exacto (sin markdown, sin texto fuera del JSON). En 
         Pn.resultado = Pn.golesLocal > Pn.golesRival ? 'V' : Pn.golesLocal < Pn.golesRival ? 'D' : 'E';
         if (yP.acta) { const liga = Pn.acta && Pn.acta.liga; Pn.acta = yP.acta; if (liga) Pn.acta.liga = liga; else delete Pn.acta.liga; }
         if (yP.minutos) Pn.minutos = yP.minutos;
+        if (yP.fuego) Pn.fuego = yP.fuego; // v321: al corregir los apuntes, On fire y Rebobinar también cambian
+        if (yP.sucesos) Pn.sucesos = yP.sucesos;
         if (Array.isArray(yP.pizarra) && yP.pizarra.length) Pn.pizarra = yP.pizarra; // v271: química por tramos (once inicial y final)
         // goles: si se ha tocado alguno, se rehacen y se les pasa lo apuntado después (vídeo, origen, sitio…)
         const firmaG = (evs) => JSON.stringify(evs.filter(e => e.k === 'gol' || e.k === 'golR' || e.k === 'golP' || e.k === 'penFG' || e.k === 'penRG').map(e => [e.k, e.p, e.t, e.j || null, e.a || null]));
@@ -16807,6 +16839,7 @@ Responde SOLO con este JSON exacto (sin markdown, sin texto fuera del JSON). En 
         partido.reglaDefensa = 207; // v207: defensa según el puesto ya aplicada en directo
         try { const mm = codificarMinutoV145(); if (mm) partido.minutos = mm; } catch (e) { console.error('Minuto a minuto:', e); } // v145
         try { const fu = fuegoAccionesV292(); if (fu) partido.fuego = fu; } catch (e) { console.error('On fire:', e); } // v292
+        try { const su = sucesosV321(); if (su) partido.sucesos = su; } catch (e) { console.error('Sucesos con minuto:', e); } // v321: para «Rebobinar» en el visor
         if (!sim) { try { const pz = posParaPartido(); if (pz) partido.posesion = pz; } catch (e) { console.error('Posesión:', e); } } // v246
         if (!sim) { try { const dp = dlgPendiente(); if (dp && dp.st && dp.code && dp.relevo) { // v295 · relevo: los apuntes del partido entero (delegado + tú) salen de la cronología, como al revisar el partido de la pantalla
             partido.relevo = { min: Math.floor((Number(dp.relevo.t) || 0) / 60), parte: dp.relevo.parte || 1 }; partido.dlgCode = dp.code;
@@ -25993,7 +26026,7 @@ Responde SOLO con este JSON, sin markdown ni texto fuera: {"partidos":[{"jornada
 
     // ════════ PANTALLA «VISITAS AL VISOR» ════════
     const SECCIONES = {
-        video: 'Vídeos de los goles', resumen: 'Resumen del partido', informe: 'Informe IA (desplegado)', acta: 'Acta PDF', tv: 'Modo TV', premios: 'Premios', semana: 'La semana del Hergar', fichaPartido: 'Ficha de un niño en un partido',
+        video: 'Vídeos de los goles', resumen: 'Resumen del partido', rebobinar: 'Rebobinar el partido', informe: 'Informe IA (desplegado)', acta: 'Acta PDF', tv: 'Modo TV', premios: 'Premios', semana: 'La semana del Hergar', fichaPartido: 'Ficha de un niño en un partido',
         subRanking: 'Ranking', subPartidos: 'Partidos', subPlantilla: 'Plantilla', subRecords: 'Récords', subMapaGoles: 'Mapa de goles', subVideos: 'Goles en vídeo (galería)', subMinutos: 'Minutos', subCadenas: 'Cadenas de gol',
         subOnceIdeal: 'Once ideal', subComparativa: 'Comparativa', subSinergias: 'Sinergias', subBanquillo: 'Banquillo', subPrime: 'Prime', subMapaCalor: 'Mapa de calor', subGrandes: 'Grandes', subComodines: 'Los comodines', subMedias: 'Medias',
         subRachas: 'Rachas', subContexto: 'Contexto', subSuerte: 'Suerte y nivel', subAdn: 'ADN del equipo', subQuimica: 'Química', subOnFire: 'On fire', subVueltas: 'El Hergar de ahora', subGoleadores: 'Goleadores (visor sencillo)', // v293
@@ -26483,7 +26516,7 @@ Responde SOLO con este JSON, sin markdown ni texto fuera: {"partidos":[{"jornada
     // v296 · 🔎 QUÉ SE MIRA, en árbol: cada pestaña con sus apartados debajo y aparte lo que se abre encima.
     //   Cuenta móviles que lo abrieron (una vez por móvil y día), así entran también los vistazos cortos. Con los chips Hoy / Ayer / 30 días.
     const ENCIMA296 = { ficha: 'Ficha de un niño', fichaPartido: 'Ficha de un niño en un partido', alineacion: 'Alineación del partido', fichaEquipo: 'Ficha de un equipo',
-        idaVuelta: 'Ida y vuelta contra un rival', video: 'Vídeo de un gol', resumen: 'Resumen tipo tele', informe: 'Informe IA (desplegado)', acta: 'Acta PDF',
+        idaVuelta: 'Ida y vuelta contra un rival', video: 'Vídeo de un gol', resumen: 'Resumen tipo tele', rebobinar: 'Rebobinar el partido', informe: 'Informe IA (desplegado)', acta: 'Acta PDF',
         tv: 'Modo TV', premios: 'Premios', poster: 'Póster de la vuelta', semana: 'La semana del Hergar', ayuda: '¿Cómo se calcula?' };
     const PEST296 = [['partido', '⚽ Partido', '#e11d48'], ['mihijo', '⭐ Mi hijo', '#f5a623'], ['temporada', '🏆 Temporada', '#60a5fa'], ['liga', '📋 Liga', '#2ed573'], ['envivo', '📡 En vivo', '#94a3b8']];
     function pest296De(k) { return k.indexOf('subLiga') === 0 ? 'liga' : k.indexOf('sub') === 0 ? 'temporada' : null; }
