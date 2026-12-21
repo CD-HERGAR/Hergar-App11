@@ -1749,7 +1749,7 @@
             <div id="statsTable"></div>
         </div>
     </div>
-    <footer>HERGAR F11 · Reglamento 70 Minutos<br><span style="font-size:9px;opacity:0.6;">© Javi García Blanco · CC BY-NC-SA 4.0 · Hergar Fut11 v319</span></footer>
+    <footer>HERGAR F11 · Reglamento 70 Minutos<br><span style="font-size:9px;opacity:0.6;">© Javi García Blanco · CC BY-NC-SA 4.0 · Hergar Fut11 v320</span></footer>
 </div>
 
 <!-- MODAL DE TEMPORADA CON COMPARATIVA -->
@@ -27635,8 +27635,12 @@ window.corregirPartido = function (que, i) {
         const ini = kD(G.p), fin = G.f ? kD(G.f) : new Date(ini.getTime() + 24 * 864e5), d2 = new Date(ini); d2.setDate(d2.getDate() + 1);
         const mit = new Date(ini); mit.setDate(mit.getDate() + Math.floor(Math.round((fin - ini) / 864e5) / 2));
         const ds = [d2]; if (mit > d2 && mit <= fin) ds.push(mit);
+        const extra = new Date(2026, 11, 22); if (extra >= ini && extra <= fin) ds.push(extra); // v320: parón de Navidad 2026, el 2.º día no salió (igual que en GitHub)
+        // v320: solo los que quedan (hoy cuenta hasta las 18:00)
+        const ahora = new Date(), hoy0 = new Date(ahora); hoy0.setHours(0, 0, 0, 0);
+        const quedan = ds.filter(d => d > hoy0 || (+d === +hoy0 && ahora.getHours() < 18)).sort((a, b) => a - b).filter((d, i, a) => !i || +d !== +a[i - 1]);
         const f = (d) => `${d.getDate()}/${d.getMonth() + 1}`;
-        return ds.map(f).join(' y el ');
+        return quedan.map(f).join(' y el ');
     }
     window.tqAppAnimar = async function () {
         const G = gente(); if (!G.p) return;
