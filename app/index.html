@@ -1749,7 +1749,7 @@
             <div id="statsTable"></div>
         </div>
     </div>
-    <footer>HERGAR F11 · Reglamento 70 Minutos<br><span style="font-size:9px;opacity:0.6;">© Javi García Blanco · CC BY-NC-SA 4.0 · Hergar Fut11 v321</span></footer>
+    <footer>HERGAR F11 · Reglamento 70 Minutos<br><span style="font-size:9px;opacity:0.6;">© Javi García Blanco · CC BY-NC-SA 4.0 · Hergar Fut11 v322</span></footer>
 </div>
 
 <!-- MODAL DE TEMPORADA CON COMPARATIVA -->
@@ -27655,6 +27655,13 @@ window.corregirPartido = function (que, i) {
             <div style="margin-top:10px; background:#0a0e14; border-radius:12px; padding:10px 12px; font-size:13px; line-height:1.45;"><b style="color:#fff;">${esc(ANIMAR_T)}</b><br><span style="color:#cbd5e1;">${esc(ANIMAR_C)}</span></div>
             <button type="button" class="ab" style="background:#b41438;" onclick="tqAppAnimar()" ${G.p ? '' : 'disabled'}>📣 Mandar ahora</button>
             <p class="s">${G.p ? `Ya han jugado ${pl(jug, 'persona', 'personas')}. ` : 'Todavía no hay parón en marcha en el visor. '}${auto ? `Sale solo, sobre las 18:00, el ${auto}. ` : ''}${ult ? `Último que mandaste tú: ${esc(ult.split('-').reverse().slice(0, 2).join('/'))}.` : ''}</p></div>`;
+        // v322 · 🔔 recordatorio a mano: a quien jugó anteayer y ayer no (el mismo que sale solo cada tarde desde GitHub)
+        let ultR = ''; try { ultR = localStorage.getItem('hergar_tqRecordar') || ''; } catch (e) {}
+        h += `<div class="cd"><b style="color:#fff;">🔔 Recordatorio</b>
+            <p class="s" style="margin-top:6px;">Aviso a quien jugó anteayer y ayer no. Sale solo cada tarde sobre las 18:00; mándalo a mano si un día no ha salido.</p>
+            <div style="margin-top:10px; background:#0a0e14; border-radius:12px; padding:10px 12px; font-size:13px; line-height:1.45;"><b style="color:#fff;">${esc(RECORDAR_T)}</b><br><span style="color:#cbd5e1;">${esc(RECORDAR_C)}</span></div>
+            <button type="button" class="ab" style="background:#b41438;" onclick="tqAppRecordar()" ${G.p ? '' : 'disabled'}>🔔 Mandar ahora</button>
+            ${ultR ? `<p class="s">Último que mandaste tú: ${esc(ultR.split('-').reverse().slice(0, 2).join('/'))}.</p>` : ''}</div>`;
         h += `<div class="cd"><button type="button" class="ab" style="background:#1e293b; margin-top:0;" onclick="tqAppCargar()">↻ Actualizar</button></div>`;
         w.innerHTML = h;
         const i = document.getElementById('tqAppNom'); if (i) { i.focus(); i.select(); }
@@ -27686,6 +27693,21 @@ window.corregirPartido = function (que, i) {
         if (!r) { toast('No se ha podido mandar el aviso'); return; }
         try { localStorage.setItem('hergar_tqAnimar', fK(new Date())); } catch (e) {}
         toast('📣 Aviso mandado'); pintar();
+    };
+    // v322 · 🔔 recordatorio a mano (a quien jugó anteayer y ayer no)
+    const RECORDAR_T = '⚔️ Trivial del Hergar: tu equipo te necesita', RECORDAR_C = 'Jugadores contra Afición: cada pregunta cuenta. Hoy hay 3 nuevas.';
+    window.tqAppRecordar = async function () {
+        if (typeof window.hergarAvEnviar !== 'function') { toast('No se ha podido mandar'); return; }
+        const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
+        const ay = new Date(hoy); ay.setDate(ay.getDate() - 1); const an = new Date(hoy); an.setDate(an.getDate() - 2);
+        const n = (d) => fK(d).replace(/-/g, ''), f = (d) => `${d.getDate()}/${d.getMonth() + 1}`;
+        if (!confirm(`¿Mandar ahora el recordatorio a quien jugó el ${f(an)} y el ${f(ay)} no?`)) return;
+        const filtros = [{ field: 'tag', key: 'tqU', relation: '=', value: n(an) }, { field: 'tag', key: 'tqF', relation: '>', value: n(ay) }];
+        const r = await window.hergarAvEnviar(filtros, RECORDAR_T, RECORDAR_C, { url: 'https://javigarblanc-blip.github.io/Hergar-Live/?tq=1&n=1', chrome_web_icon: 'https://javigarblanc-blip.github.io/Hergar-Live/icon-192.png', web_push_topic: 'trivial-' + n(ay) });
+        if (r === null) { toast('Falta la clave de OneSignal en Ajustes'); return; }
+        if (!r) { toast('No se ha podido mandar el aviso'); return; }
+        try { localStorage.setItem('hergar_tqRecordar', fK(new Date())); } catch (e) {}
+        toast('🔔 Recordatorio mandado'); pintar();
     };
     window.tqAppAbrir = function () { try { cerrarMasSheet(); } catch (e) {} const m = document.getElementById('tqAppModal'); m.style.display = 'block'; m.scrollTop = 0; editando = null; cargar(); };
     window.tqAppCerrar = function () { document.getElementById('tqAppModal').style.display = 'none'; };
