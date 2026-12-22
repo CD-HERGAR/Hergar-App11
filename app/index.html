@@ -1749,7 +1749,7 @@
             <div id="statsTable"></div>
         </div>
     </div>
-    <footer>HERGAR F11 · Reglamento 70 Minutos<br><span style="font-size:9px;opacity:0.6;">© Javi García Blanco · CC BY-NC-SA 4.0 · Hergar Fut11 v322</span></footer>
+    <footer>HERGAR F11 · Reglamento 70 Minutos<br><span style="font-size:9px;opacity:0.6;">© Javi García Blanco · CC BY-NC-SA 4.0 · Hergar Fut11 v323</span></footer>
 </div>
 
 <!-- MODAL DE TEMPORADA CON COMPARATIVA -->
@@ -8778,6 +8778,18 @@
             return r.ok;
         } catch (e) { console.error('Aviso (' + titulo + '):', e); return false; }
     }
+    // v323 · igual que avEnviar pero dice qué contestó OneSignal (sin id = no le ha llegado a nadie)
+    window.hergarAvEnviarDet = async function (filters, titulo, texto, extra) {
+        if (!oneSignalKey()) return null;
+        try {
+            const r = await fetch('https://api.onesignal.com/notifications', {
+                method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Key ${oneSignalKey()}` },
+                body: JSON.stringify(Object.assign({ app_id: ONESIGNAL_APP_ID, filters, headings: { en: titulo }, contents: { en: texto }, url: avUrl() }, extra || {}))
+            });
+            let j = {}; try { j = await r.json(); } catch (e) {}
+            return { ok: r.ok && !!j.id, http: r.status, id: j.id || '', errors: j.errors || null };
+        } catch (e) { return { ok: false, http: 0, errors: [String(e && e.message || e)] }; }
+    };
     window.hergarAvEnviar = avEnviar; window.hergarAvFiltro = avFiltro; // v309: para el aviso de cambio de hora (otro script)
     function avDirecto() { return !reproduciendoPrevio && partidoEmpezado && !matchFinished; }
     async function notificarGolPush(jugadorNombre, texto, jugadorId) {
@@ -27684,28 +27696,36 @@ window.corregirPartido = function (que, i) {
     }
     window.tqAppAnimar = async function () {
         const G = gente(); if (!G.p) return;
-        if (typeof window.hergarAvEnviar !== 'function') { toast('No se ha podido mandar'); return; }
+        if (typeof window.hergarAvEnviarDet !== 'function') { toast('No se ha podido mandar'); return; }
         if (!confirm('¿Mandar ahora el aviso «Jugadores contra Afición» a quien aún no ha jugado al Trivial en este parón?')) return;
         const ini = G.p.replace(/-/g, ''), U = (rel, v) => (v == null ? { field: 'tag', key: 'tqU', relation: rel } : { field: 'tag', key: 'tqU', relation: rel, value: v });
         const filtros = [U('not_exists'), { operator: 'OR' }, U('=', '0'), { operator: 'OR' }, U('!=', 'x'), U('<', ini)];
-        const r = await window.hergarAvEnviar(filtros, ANIMAR_T, ANIMAR_C, { url: 'https://javigarblanc-blip.github.io/Hergar-Live/?tq=1&n=1', chrome_web_icon: 'https://javigarblanc-blip.github.io/Hergar-Live/icon-192.png', web_push_topic: 'trivial-animar-' + fK(new Date()) });
+        const r = await window.hergarAvEnviarDet(filtros, ANIMAR_T, ANIMAR_C, { url: 'https://javigarblanc-blip.github.io/Hergar-Live/?tq=1&n=1', chrome_web_icon: 'https://javigarblanc-blip.github.io/Hergar-Live/icon-192.png', web_push_topic: 'trivial-animar-' + fK(new Date()) });
         if (r === null) { toast('Falta la clave de OneSignal en Ajustes'); return; }
-        if (!r) { toast('No se ha podido mandar el aviso'); return; }
+        if (!r.ok) { // v323: OneSignal contesta sin id cuando no hay nadie que cumpla la condición
+            const e = (r.errors || []).join(' ');
+            alert(/not subscribed/i.test(e) ? 'No le ha llegado a nadie: ahora mismo no hay ningún móvil con los avisos activados que cumpla la condición.' : `No se ha podido mandar el aviso (${r.http || 'sin conexión'}). ${e}`);
+            return;
+        }
         try { localStorage.setItem('hergar_tqAnimar', fK(new Date())); } catch (e) {}
         toast('📣 Aviso mandado'); pintar();
     };
     // v322 · 🔔 recordatorio a mano (a quien jugó anteayer y ayer no)
     const RECORDAR_T = '⚔️ Trivial del Hergar: tu equipo te necesita', RECORDAR_C = 'Jugadores contra Afición: cada pregunta cuenta. Hoy hay 3 nuevas.';
     window.tqAppRecordar = async function () {
-        if (typeof window.hergarAvEnviar !== 'function') { toast('No se ha podido mandar'); return; }
+        if (typeof window.hergarAvEnviarDet !== 'function') { toast('No se ha podido mandar'); return; }
         const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
         const ay = new Date(hoy); ay.setDate(ay.getDate() - 1); const an = new Date(hoy); an.setDate(an.getDate() - 2);
         const n = (d) => fK(d).replace(/-/g, ''), f = (d) => `${d.getDate()}/${d.getMonth() + 1}`;
         if (!confirm(`¿Mandar ahora el recordatorio a quien jugó el ${f(an)} y el ${f(ay)} no?`)) return;
         const filtros = [{ field: 'tag', key: 'tqU', relation: '=', value: n(an) }, { field: 'tag', key: 'tqF', relation: '>', value: n(ay) }];
-        const r = await window.hergarAvEnviar(filtros, RECORDAR_T, RECORDAR_C, { url: 'https://javigarblanc-blip.github.io/Hergar-Live/?tq=1&n=1', chrome_web_icon: 'https://javigarblanc-blip.github.io/Hergar-Live/icon-192.png', web_push_topic: 'trivial-' + n(ay) });
+        const r = await window.hergarAvEnviarDet(filtros, RECORDAR_T, RECORDAR_C, { url: 'https://javigarblanc-blip.github.io/Hergar-Live/?tq=1&n=1', chrome_web_icon: 'https://javigarblanc-blip.github.io/Hergar-Live/icon-192.png', web_push_topic: 'trivial-' + n(ay) });
         if (r === null) { toast('Falta la clave de OneSignal en Ajustes'); return; }
-        if (!r) { toast('No se ha podido mandar el aviso'); return; }
+        if (!r.ok) { // v323: OneSignal contesta sin id cuando no hay nadie que cumpla la condición
+            const e = (r.errors || []).join(' ');
+            alert(/not subscribed/i.test(e) ? 'No le ha llegado a nadie: ahora mismo no hay ningún móvil con los avisos activados que cumpla la condición.' : `No se ha podido mandar el aviso (${r.http || 'sin conexión'}). ${e}`);
+            return;
+        }
         try { localStorage.setItem('hergar_tqRecordar', fK(new Date())); } catch (e) {}
         toast('🔔 Recordatorio mandado'); pintar();
     };
