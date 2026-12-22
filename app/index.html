@@ -1749,7 +1749,7 @@
             <div id="statsTable"></div>
         </div>
     </div>
-    <footer>HERGAR F11 · Reglamento 70 Minutos<br><span style="font-size:9px;opacity:0.6;">© Javi García Blanco · CC BY-NC-SA 4.0 · Hergar Fut11 v323</span></footer>
+    <footer>HERGAR F11 · Reglamento 70 Minutos<br><span style="font-size:9px;opacity:0.6;">© Javi García Blanco · CC BY-NC-SA 4.0 · Hergar Fut11 v324</span></footer>
 </div>
 
 <!-- MODAL DE TEMPORADA CON COMPARATIVA -->
@@ -26345,12 +26345,12 @@ Responde SOLO con este JSON, sin markdown ni texto fuera: {"partidos":[{"jornada
     }
     function bloqueEmbudo(U) {
         const tot = U.ult.length, c = (f) => U.ult.filter(f).length;
-        const pasos = [[tot, 'Entran al visor', '#475569'], [c(r => r.mh), 'Eligen a su hijo en «Mi hijo»', '#f5a623'], [c(r => r.a), 'Lo tienen instalado como app', '#e11d48'], [c(r => r.n), 'Con avisos de gol', '#2ed573']];
+        const pasos = [[tot, 'Entran al visor', '#475569'], [c(r => r.mh), 'Eligen a su hijo en «Mi hijo»', '#f5a623'], [c(r => r.a), 'Lo tienen instalado como app', '#e11d48'], [c(r => r.n), 'Con avisos de gol', '#2ed573'], [c(r => r.ap), '📡 Apuntados de verdad (les llegan)', '#38bdf8']]; // v324: ap lo apunta el visor desde la v443
         return `<div class="vis-sec">👨‍👩‍👦 LAS FAMILIAS</div>
             <div class="vis-card">
                 <div class="vis-tit">Hasta dónde llegan <small>· ${pl(tot, 'móvil', 'móviles')} en 30 días</small></div>
                 ${pasos.map(([n, t, col]) => `<div style="display:flex; flex-direction:column; gap:3px;"><div style="width:${tot ? Math.max(14, Math.round(n / tot * 100)) : 14}%; min-height:34px; border-radius:8px; background:${col}; display:flex; align-items:center; padding-left:10px; font-family:'Montserrat',sans-serif; font-weight:900; font-size:15px; color:#fff;">${n}</div><div class="vis-nota">${t}${tot && n !== tot ? ` · ${Math.round(n / tot * 100)} %` : ''}</div></div>`).join('')}
-                <div class="vis-nota">Cada móvil cuenta como estaba la última vez que entró. Si muchos no instalan, toca explicar cómo; si no activan los avisos, recordarlo en el grupo.</div>
+                <div class="vis-nota">Cada móvil cuenta como estaba la última vez que entró. Si muchos no instalan, toca explicar cómo; si no activan los avisos, recordarlo en el grupo. «Apuntados de verdad» se cuenta desde el 22 dic 2026 (visor v443): son los móviles que OneSignal tiene apuntados y a los que les llegan los avisos.</div>
             </div>`;
     }
     // v291 · 🙂 qué visor usa cada móvil (visor v358: sencillo o completo)
@@ -26522,6 +26522,7 @@ Responde SOLO con este JSON, sin markdown ni texto fuera: {"partidos":[{"jornada
                 ${filaBarra('Por el enlace (navegador)', c(r => !r.a), tot, '#94a3b8')}
                 ${filaBarra('Con «Mi hijo» elegido', c(r => r.mh), tot, '#f5a623')}
                 ${filaBarra('Con avisos de gol activados', c(r => r.n), tot, '#2ed573')}
+                ${filaBarra('📡 Apuntados de verdad a los avisos', c(r => r.ap), tot, '#38bdf8')} <!-- v324 -->
                 <div class="vis-nota">Se sabe cuántos tienen «Mi hijo» elegido, nunca qué niño.</div>
             </div>`;
     }
