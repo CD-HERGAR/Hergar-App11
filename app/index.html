@@ -1749,7 +1749,7 @@
             <div id="statsTable"></div>
         </div>
     </div>
-    <footer>HERGAR F11 · Reglamento 70 Minutos<br><span style="font-size:9px;opacity:0.6;">© Javi García Blanco · CC BY-NC-SA 4.0 · Hergar Fut11 v324</span></footer>
+    <footer>HERGAR F11 · Reglamento 70 Minutos<br><span style="font-size:9px;opacity:0.6;">© Javi García Blanco · CC BY-NC-SA 4.0 · Hergar Fut11 v325</span></footer>
 </div>
 
 <!-- MODAL DE TEMPORADA CON COMPARATIVA -->
@@ -20036,7 +20036,19 @@ ${separador}`;
         'd.opciones': ['Opciones de ganar del Hergar ahora mismo:'],
         'd.elHergar': ['El Hergar,'],
         'd.contra': ['se enfrenta al…'],
-        'd.destacado': ['El jugador más destacado del partido:']
+        'd.destacado': ['El jugador más destacado del partido:'],
+        // v325 · frases del 🎬 resumen del partido (el visor aún no las usa: primero el boceto)
+        'r.intro': ['¡Así fue el partido del Hergar!', '¡Vamos con el resumen del partido!', '¡Estos son los goles del Hergar!'],
+        'r.abre': ['¡Así se abrió el marcador!'],
+        'r.segundo': ['¡Y llegó el segundo!'],
+        'r.pronto': ['¡No tardó en caer otro!'],
+        'r.mas': ['¡El Hergar no levantó el pie!', '¡Y todavía había más!', '¡Otro más para la cuenta!'],
+        'r.empate': ['¡El gol del empate!'],
+        'r.delante': ['¡Y con este, el Hergar se puso por delante!'],
+        'r.gol': ['¡Balón a la red!', '¡La mandó a guardar!'],
+        'r.ultimo': ['¡Y para cerrar la tarde, el último!'],
+        'r.rival': ['El rival también encontró el gol.'],
+        'r.fin': ['Y así terminó el partido.']
     };
     const POR_NINO = { gol: N => `¡Gol de ${N}!`, grito: N => `¡${N}!`, nom: N => `${N}.`, asis: N => `Asistencia de ${N}.`, entra: N => `Entra ${N}.`, sale: N => `Sale ${N}.` };
     function nombreDefecto(p) { return String((p && p.name) || '').trim().split(/\s+/)[0] || ''; }
