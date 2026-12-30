@@ -1749,7 +1749,7 @@
             <div id="statsTable"></div>
         </div>
     </div>
-    <footer>HERGAR F11 · Reglamento 70 Minutos<br><span style="font-size:9px;opacity:0.6;">© Javi García Blanco · CC BY-NC-SA 4.0 · Hergar Fut11 v325</span></footer>
+    <footer>HERGAR F11 · Reglamento 70 Minutos<br><span style="font-size:9px;opacity:0.6;">© Javi García Blanco · CC BY-NC-SA 4.0 · Hergar Fut11 v326</span></footer>
 </div>
 
 <!-- MODAL DE TEMPORADA CON COMPARATIVA -->
@@ -4901,6 +4901,47 @@
         } catch (e) { console.error('v225 MC → MCD:', e); }
     }
     setTimeout(migrarMcMcdV225, 5800);
+    // ── v326 · ASISTENCIAS SIN GOL (una sola vez) ──
+    // Cinco asistencias estaban sumadas al niño pero sin unir a su gol, y el visor no podía decir a quién se dieron.
+    // Javi dijo de qué gol era cada una (30 dic 2026). Solo se escribe el asistente en el gol: totales, impacto y MVP no
+    // se tocan. No se escribe si el gol ya tiene asistente o si al niño no le queda ninguna asistencia suelta en el partido.
+    const ASIST_V326 = [ // fecha, minuto, goleador, asistente
+        ['19/9/2026', 29, 1789417875656, 1789417923142],  // J1 · Adrián, de Miguel
+        ['26/9/2026', 7, 1789417811564, 1789417900754],   // J2 · Rubén, de Carlos
+        ['3/10/2026', 44, 1789417985239, 1789417811564],  // J3 · Óscar, de Rubén
+        ['3/10/2026', 68, 1789417847543, 1789417817930],  // J3 · Cubero, de Martín
+        ['15/11/2026', 21, 1789417900754, 1789417805252]  // J8 · Carlos, de Diego
+    ];
+    function unirAsistenciasV326(t) {
+        const cambios = [], nom = j => (j.name || '').split(' ')[0];
+        ASIST_V326.forEach(([fecha, min, gol, asi]) => {
+            const i = t.partidos.findIndex(p => p && p.fecha === fecha), p = t.partidos[i];
+            const jG = (t.jugadores || {})[gol], jA = (t.jugadores || {})[asi];
+            if (!p || !Array.isArray(p.goles) || !jG || !jA) return;
+            const g = p.goles.find(x => x && x.equipo !== 'rival' && !x.propia && Number(x.min) === min && String(x.jugadorId) === String(gol));
+            if (!g || g.asistenteId != null) return;
+            const h = (jA.historial || []).find(x => x.fecha === p.fecha && x.rival === p.rival);
+            const unidas = p.goles.filter(x => x && x.equipo !== 'rival' && String(x.asistenteId) === String(asi)).length;
+            if (!h || (h.asistencias || 0) <= unidas) return;
+            g.asistenteId = jA.id;
+            g.asistente = nom(jA);
+            cambios.push(`J${i + 1} vs ${p.rival}: ${min}' ${nom(jG)}, asistencia de ${nom(jA)}`);
+        });
+        return cambios;
+    }
+    function migrarAsistenciasV326() {
+        try {
+            const t = getTemporada();
+            if (!t || t.asist326 || !(t.partidos || []).some(p => p && p.fecha === '19/9/2026')) return;
+            const cambios = unirAsistenciasV326(t);
+            t.asist326 = true;
+            saveTemporada(t);
+            if (!cambios.length) return;
+            setTimeout(() => { try { publicarTemporadaFirebase(getTemporada()); } catch (e) {} }, 4000);
+            alert(`👟 Asistencias unidas a su gol (v326):\n\n${cambios.join('\n')}\n\nLos totales, el impacto y los MVP no cambian. Se envía al visor en unos segundos; si no aparece, usa "Sincronizar temporada con el visor".`);
+        } catch (e) { console.error('v326 asistencias:', e); }
+    }
+    setTimeout(migrarAsistenciasV326, 7000);
     // ── v227 · QUÍMICA DEL ONCE Y PARTIDOS GRANDES (copia de las funciones del visor, para la IA) ──
     // QUÍMICA (v224): cuánto se conocían los que estaban en el campo. Cada jugador se enlaza con sus vecinos en la pizarra
     //  (21 enlaces en el 1-4-2-3-1). Cada enlace vale de 0 a 10 según los minutos que esa pareja jugó junta en los
