@@ -1749,7 +1749,7 @@
             <div id="statsTable"></div>
         </div>
     </div>
-    <footer>HERGAR F11 · Reglamento 70 Minutos<br><span style="font-size:9px;opacity:0.6;">© Javi García Blanco · CC BY-NC-SA 4.0 · Hergar Fut11 v326</span></footer>
+    <footer>HERGAR F11 · Reglamento 70 Minutos<br><span style="font-size:9px;opacity:0.6;">© Javi García Blanco · CC BY-NC-SA 4.0 · Hergar Fut11 v327</span></footer>
 </div>
 
 <!-- MODAL DE TEMPORADA CON COMPARATIVA -->
@@ -20609,10 +20609,19 @@ ${separador}`;
         else if (val.startsWith('x:')) lp.campoSel = { extra: val.slice(2) };
     }
     window.campoPartidoLiga = campoPartidoLiga;
+    // v327 · del texto pegado saca solo el enlace: al compartir desde Google Maps llega «Nombre del campo https://maps…», y sin https:// el móvil lo abría como página propia (404)
+    function enlaceMapsLimpio(txt) {
+        const s = String(txt || '').trim();
+        let m = /https?:\/\/[^\s<>"']+/i.exec(s);
+        if (m) return m[0];
+        m = /(?:^|\s)((?:maps\.app\.goo\.gl|goo\.gl\/maps|g\.co\/|(?:www\.|maps\.)?google\.[a-z.]{2,6}\/)[^\s<>"']*)/i.exec(s);
+        return m ? 'https://' + m[1] : '';
+    }
     function ctxMapsUrl(c) {
         if (!c) return '';
-        if (c.maps) return c.maps;
-        const q = [c.nombre, c.lugar].filter(Boolean).join(', ');
+        const enlace = enlaceMapsLimpio(c.maps);
+        if (enlace) return enlace;
+        const q = String(c.maps || '').trim() || [c.nombre, c.lugar].filter(Boolean).join(', '); // si no es un enlace (dirección, coordenadas…), se busca en Google Maps
         if (q) return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q);
         if (c.lat != null) return `https://www.google.com/maps/search/?api=1&query=${c.lat},${c.lon}`;
         return '';
@@ -21116,7 +21125,7 @@ ${separador}`;
         const eq = nuevo ? {} : liga.equipos.find(e => e.id === campoEditId);
         if (!eq) { cerrarCampoEquipo(); return; }
         campoTmp.nombre = document.getElementById('campoNombre').value.trim();
-        campoTmp.maps = document.getElementById('campoMaps').value.trim();
+        { const mp = document.getElementById('campoMaps').value.trim(); campoTmp.maps = enlaceMapsLimpio(mp) || mp; } // v327
         const escrito = document.getElementById('campoBuscar').value.trim();
         if (campoTmp.lat == null) { const c = coordsDeEnlaceMaps(campoTmp.maps); if (c) { campoTmp.lat = c.lat; campoTmp.lon = c.lon; } }
         if (campoTmp.lat == null && escrito) { // v98: has escrito el pueblo pero no has tocado ningún resultado → se coge el mejor
